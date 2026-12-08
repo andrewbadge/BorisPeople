@@ -1,0 +1,189 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text.Json;
+using DirectoryViewer.Models;
+
+namespace DirectoryViewer.Services;
+
+public sealed class GraphService
+{
+    private const string BaseUrl = "https://graph.microsoft.com/v1.0";
+    private const string UserSelectFields = "id,displayName,mail,jobTitle,department,businessPhones,mobilePhone,officeLocation";
+
+    private static readonly HttpClient HttpClient = new();
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
+
+    private readonly AuthService _authService;
+
+    public GraphService(AuthService authService)
+    {
+        _authService = authService;
+    }
+
+    /// <summary>
+    /// All users (paged): GET /users?$select=id,displayName,mail,jobTitle,department,businessPhones,mobilePhone,officeLocation
+    /// </summary>
+    public async Task<List<DirectoryUser>> GetAllUsersAsync(CancellationToken cancellationToken = default)
+    {
+        var users = new List<DirectoryUser>();
+        var nextUrl = $"{BaseUrl}/users?$select={UserSelectFields}&$top=999";
+
+        while (!string.IsNullOrEmpty(nextUrl))
+        {
+            using var request = await CreateRequestAsync(HttpMethod.Get, nextUrl, cancellationToken).ConfigureAwait(false);
+            using var response = await HttpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            await EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
+
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+            var page = await JsonSerializer.DeserializeAsync<GraphListResponse<DirectoryUser>>(stream, JsonOptions, cancellationToken).ConfigureAwait(false);
+
+            if (page?.Value is not null)
+            {
+                users.AddRange(page.Value);
+            }
+
+            nextUrl = page?.NextLink;
+        }
+
+        return users
+            .OrderBy(u => u.DisplayNameOrFallback, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+    }
+
+    /// <summary>
+    /// Manager: GET /users/{id}/manager
+    /// </summary>
+    public async Task<DirectoryUser?> GetManagerAsync(string userId, CancellationToken cancellationToken = default)
+    {
+        var url = $"{BaseUrl}/users/{Uri.EscapeDataString(userId)}/manager?$select={UserSelectFields}";
+        using var request = await CreateRequestAsync(HttpMethod.Get, url, cancellationToken).ConfigureAwait(false);
+        using var response = await HttpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+
+        await EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
+
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        return await JsonSerializer.DeserializeAsync<DirectoryUser>(stream, JsonOptions, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Management chain: GET /users/{id}?$expand=manager($levels=max)&$count=true with header ConsistencyLevel: eventual
+    /// Returns the chain ordered from top-most leader down to the immediate manager.
+    /// </summary>
+    public async Task<List<DirectoryUser>> GetManagementChainAsync(string userId, CancellationToken cancellationToken = default)
+    {
+        var url = $"{BaseUrl}/users/{Uri.EscapeDataString(userId)}?$select={UserSelectFields}&$expand=manager($levels=max;$select={UserSelectFields})&$count=true";
+        using var request = await CreateRequestAsync(HttpMethod.Get, url, cancellationToken).ConfigureAwait(false);
+        request.Headers.Add("ConsistencyLevel", "eventual");
+
+        using var response = await HttpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return [];
+        }
+
+        await EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
+
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        var userWithManagers = await JsonSerializer.DeserializeAsync<DirectoryUser>(stream, JsonOptions, cancellationToken).ConfigureAwait(false);
+
+        var chain = new List<DirectoryUser>();
+        var current = userWithManagers?.Manager;
+        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        while (current is not null && !string.IsNullOrWhiteSpace(current.Id) && visited.Add(current.Id))
+        {
+            chain.Add(current);
+            current = current.Manager;
+        }
+
+        // Reverse so top-of-org is first and immediate manager is last
+        chain.Reverse();
+        return chain;
+    }
+
+    /// <summary>
+    /// Direct reports (one level): GET /users/{id}/directReports
+    /// </summary>
+    public async Task<List<DirectoryUser>> GetDirectReportsAsync(string userId, CancellationToken cancellationToken = default)
+    {
+        var reports = new List<DirectoryUser>();
+        var nextUrl = $"{BaseUrl}/users/{Uri.EscapeDataString(userId)}/directReports?$select={UserSelectFields}";
+
+        while (!string.IsNullOrEmpty(nextUrl))
+        {
+            using var request = await CreateRequestAsync(HttpMethod.Get, nextUrl, cancellationToken).ConfigureAwait(false);
+            using var response = await HttpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+
+            if (response.StatusCode == HttpStatusCode.NotFound)
+            {
+                break;
+            }
+
+            await EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
+
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+            var page = await JsonSerializer.DeserializeAsync<GraphListResponse<DirectoryUser>>(stream, JsonOptions, cancellationToken).ConfigureAwait(false);
+
+            if (page?.Value is not null)
+            {
+                reports.AddRange(page.Value.Where(r => !string.IsNullOrWhiteSpace(r.Id)));
+            }
+
+            nextUrl = page?.NextLink;
+        }
+
+        return reports
+            .OrderBy(u => u.DisplayNameOrFallback, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+    }
+
+    /// <summary>
+    /// Photo: GET /users/{id}/photo/$value
+    /// </summary>
+    public async Task<byte[]?> GetUserPhotoBytesAsync(string userId, CancellationToken cancellationToken = default)
+    {
+        var url = $"{BaseUrl}/users/{Uri.EscapeDataString(userId)}/photo/$value";
+        using var request = await CreateRequestAsync(HttpMethod.Get, url, cancellationToken).ConfigureAwait(false);
+        using var response = await HttpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+
+        if (!response.IsSuccessStatusCode)
+        {
+            return null;
+        }
+
+        return await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<HttpRequestMessage> CreateRequestAsync(HttpMethod method, string url, CancellationToken cancellationToken)
+    {
+        var authResult = await _authService.AcquireTokenAsync(cancellationToken).ConfigureAwait(false);
+        var request = new HttpRequestMessage(method, url);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", authResult.AccessToken);
+        return request;
+    }
+
+    private static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        if (response.IsSuccessStatusCode)
+        {
+            return;
+        }
+
+        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        throw new HttpRequestException($"Microsoft Graph returned {(int)response.StatusCode} ({response.ReasonPhrase}): {body}");
+    }
+}
