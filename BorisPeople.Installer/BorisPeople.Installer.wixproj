@@ -34,5 +34,9 @@
   <Target Name="PublishPayload" BeforeTargets="BeforeBuild">
     <RemoveDir Directories="$(StageDir)" />
     <Exec Command="dotnet publish &quot;$(MSBuildProjectDirectory)\..\BorisPeople\BorisPeople.csproj&quot; -c $(Configuration) -r win-x64 --self-contained -p:Platform=x64 -p:Version=$(Version) -o &quot;$(StageDir.TrimEnd('\'))&quot; --nologo" />
+
+    <!-- GPL-3.0 section 4 requires conveying a copy of the license with the program, so it is
+         staged beside the executable and harvested with it. -->
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\..\LICENSE" DestinationFiles="$(StageDir)LICENSE.txt" />
   </Target>
 </Project>

@@ -74,7 +74,7 @@
                     <FontIcon Glyph="&#xE946;" FontSize="16" />
                     <StackPanel>
                         <TextBlock Text="About" />
-                        <TextBlock TextWrapping="Wrap" Text="Version and source" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock TextWrapping="Wrap" Text="Version, source and licence" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
                 </StackPanel>
             </ListViewItem>
@@ -280,6 +280,17 @@
                                 <HyperlinkButton Content="Source code on GitHub" Padding="0" NavigateUri="https://github.com/andrewbadge/BorisPeople" />
                                 <HyperlinkButton Content="Releases and what's new" Padding="0" NavigateUri="https://github.com/andrewbadge/BorisPeople/releases" />
                                 <HyperlinkButton Content="Report a problem" Padding="0" NavigateUri="https://github.com/andrewbadge/BorisPeople/issues" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Licence: GPL-3.0-or-later, matching BorisCodeStatus. The full text ships beside the exe as LICENSE.txt. -->
+                        <TextBlock Text="Licence" Style="{StaticResource SectionHeading}" />
+                        <Border Style="{StaticResource SettingCard}">
+                            <StackPanel Spacing="8">
+                                <TextBlock TextWrapping="Wrap" Text="Copyright (C) 2026 Andrew Badge." />
+                                <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                           Text="Free software under the GNU General Public License v3 or later, with no warranty. No telemetry: the app talks only to Microsoft sign-in and Microsoft Graph." />
+                                <HyperlinkButton Content="Licence and third-party components" Padding="0" NavigateUri="https://github.com/andrewbadge/BorisPeople/blob/main/docs/license.md" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
