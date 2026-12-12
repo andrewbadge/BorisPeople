@@ -748,9 +748,10 @@ public sealed partial class MainWindow : Window
 
     private void ChainItem_Click(object sender, RoutedEventArgs e)
     {
-        if ((sender as FrameworkElement)?.DataContext is OrgChainItem item)
+        // The person comes from Tag: an x:Bind template in an ItemsRepeater leaves DataContext null.
+        if ((sender as FrameworkElement)?.Tag is DirectoryUser user)
         {
-            NavigateToUser(item.User);
+            NavigateToUser(user);
         }
     }
 

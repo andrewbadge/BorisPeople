@@ -469,7 +469,7 @@
                                         <StackPanel>
                                             <!-- Managers: clickable cards. The selected person: highlighted, not clickable. -->
                                             <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="12,10"
-                                                    Visibility="{x:Bind IsNotCurrentSelection}" Click="ChainItem_Click">
+                                                    Visibility="{x:Bind IsNotCurrentSelection}" Tag="{x:Bind User}" Click="ChainItem_Click">
                                                 <Grid ColumnSpacing="12">
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="Auto" />
