@@ -67,7 +67,7 @@
                         <TextBlock Text="Not connected yet" Style="{StaticResource TitleTextBlockStyle}" VerticalAlignment="Center" />
                     </StackPanel>
                     <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                               Text="Boris People needs the Directory (tenant) ID and Application (client) ID of your Entra app registration. Enter them in Settings. IT can also deploy them to HKLM\SOFTWARE\BorisPeople, and developers can use appsettings.json." />
+                               Text="Boris People needs the Directory (tenant) ID and Application (client) ID of your organisation's Entra app registration. Your IT admins will have to provide these details: enter them in Settings." />
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <Button Content="Open Settings" Style="{StaticResource AccentButtonStyle}" Click="SettingsButton_Click" />
                         <Button Content="Check again" Click="RefreshButton_Click" />

@@ -64,10 +64,55 @@ public sealed partial class MainWindow : Window
         ((UIElement)Content).KeyboardAccelerators.Add(quit);
     }
 
-    private async void MainWindow_Activated(object sender, WindowActivatedEventArgs args)
+    private void MainWindow_Activated(object sender, WindowActivatedEventArgs args)
     {
         Activated -= MainWindow_Activated;
-        await InitializeAndLoadDirectoryAsync();
+        RunGuarded(InitializeAndLoadDirectoryAsync, "Couldn't start loading the directory");
+    }
+
+    /// <summary>
+    /// Runs an event handler's async work so that no error can escape it: anything thrown is logged
+    /// and shown in the error bar instead of reaching the dispatcher, where it would end the app.
+    /// Every async event handler goes through this.
+    /// </summary>
+    private async void RunGuarded(Func<Task> work, string failureTitle)
+    {
+        try
+        {
+            await work();
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "{Failure}", failureTitle);
+            ShowError(failureTitle, ex.Message);
+        }
+    }
+
+    /// <summary>Called by the app-wide handler for an error nothing else caught.</summary>
+    internal void ShowUnexpectedError(Exception ex) =>
+        ShowError("Something went wrong", $@"{ex.Message} The details are in the log (%LOCALAPPDATA%\BorisPeople\logs).");
+
+    /// <summary>
+    /// Completes once the window's content has loaded and had its first layout pass. A ContentDialog
+    /// opened before then can crash WinUI natively (0xc000027b in CoreMessagingXP.dll), which no
+    /// handler can catch: that was the first-run crash, when the set-up prompt opened from the
+    /// window's first Activated event.
+    /// </summary>
+    private async Task WhenContentReadyAsync()
+    {
+        var root = (FrameworkElement)Content;
+        if (!root.IsLoaded)
+        {
+            var loaded = new TaskCompletionSource();
+            void OnLoaded(object s, RoutedEventArgs e) { root.Loaded -= OnLoaded; loaded.TrySetResult(); }
+            root.Loaded += OnLoaded;
+            await loaded.Task;
+        }
+
+        // Then let anything already queued (layout, the compact-view resize) run first.
+        var idle = new TaskCompletionSource();
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => idle.TrySetResult());
+        await idle.Task;
     }
 
     // ---------------------------------------------------------------- Loading
@@ -101,6 +146,7 @@ public sealed partial class MainWindow : Window
             if (!_promptedForConfig)
             {
                 _promptedForConfig = true;
+                await WhenContentReadyAsync();
                 var prompt = new ContentDialog
                 {
                     XamlRoot = Content.XamlRoot,
@@ -205,10 +251,10 @@ public sealed partial class MainWindow : Window
     private DispatcherQueueTimer CreateRefreshTimer()
     {
         var timer = DispatcherQueue.CreateTimer();
-        timer.Tick += async (_, _) =>
+        timer.Tick += (_, _) =>
         {
             Log.Info("Auto-refresh");
-            await LoadUsersAsync();
+            RunGuarded(LoadUsersAsync, "Auto-refresh failed");
         };
         return timer;
     }
@@ -355,9 +401,11 @@ public sealed partial class MainWindow : Window
 
     // ---------------------------------------------------------------- Header
 
-    private async void RefreshButton_Click(object sender, RoutedEventArgs e) => await InitializeAndLoadDirectoryAsync();
+    private void RefreshButton_Click(object sender, RoutedEventArgs e) =>
+        RunGuarded(InitializeAndLoadDirectoryAsync, "Refresh failed");
 
-    private async void SettingsButton_Click(object sender, RoutedEventArgs e) => await ShowSettingsDialogAsync();
+    private void SettingsButton_Click(object sender, RoutedEventArgs e) =>
+        RunGuarded(ShowSettingsDialogAsync, "Couldn't open Settings");
 
     // ---------------------------------------------------------------- Closing
 
@@ -551,17 +599,18 @@ public sealed partial class MainWindow : Window
         }
         else if (Detail.User is not null)
         {
-            _ = DisplaySelectedUserAsync(Detail.User);
+            var current = Detail.User;
+            RunGuarded(() => DisplaySelectedUserAsync(current), $"Couldn't show {current.DisplayNameOrFallback}");
         }
     }
 
     // ---------------------------------------------------------------- Selected person
 
-    private async void UsersListView_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void UsersListView_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (UsersListView.SelectedItem is DirectoryUser user)
         {
-            await DisplaySelectedUserAsync(user);
+            RunGuarded(() => DisplaySelectedUserAsync(user), $"Couldn't show {user.DisplayNameOrFallback}");
         }
     }
 
@@ -662,26 +711,39 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        var bytes = await _graphService.GetUserPhotoBytesAsync(user.Id, cancellationToken);
-        if (cancellationToken.IsCancellationRequested)
+        // A photo is optional: if it can't be fetched or decoded, the initials stay. Caught here
+        // because related people's photos load in the background with nothing awaiting them.
+        try
         {
-            return;
-        }
+            var bytes = await _graphService.GetUserPhotoBytesAsync(user.Id, cancellationToken);
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
 
-        if (bytes is null || bytes.Length == 0)
+            if (bytes is null || bytes.Length == 0)
+            {
+                _photoCache[user.Id] = null;
+                return;
+            }
+
+            var bitmap = new BitmapImage();
+            using var stream = new InMemoryRandomAccessStream();
+            await stream.WriteAsync(bytes.AsBuffer());
+            stream.Seek(0);
+            await bitmap.SetSourceAsync(stream);
+
+            _photoCache[user.Id] = bitmap;
+            user.Photo = bitmap;
+        }
+        catch (OperationCanceledException)
         {
-            _photoCache[user.Id] = null;
-            return;
+            // Another person was selected first.
         }
-
-        var bitmap = new BitmapImage();
-        using var stream = new InMemoryRandomAccessStream();
-        await stream.WriteAsync(bytes.AsBuffer());
-        stream.Seek(0);
-        await bitmap.SetSourceAsync(stream);
-
-        _photoCache[user.Id] = bitmap;
-        user.Photo = bitmap;
+        catch (Exception ex)
+        {
+            Log.Warn(ex, "Couldn't load the photo for user {UserId}", user.Id);
+        }
     }
 
     private void ChainItem_Click(object sender, RoutedEventArgs e)
@@ -742,50 +804,64 @@ public sealed partial class MainWindow : Window
         else
         {
             // Not in the directory list at all (e.g. outside the loaded users): show them anyway.
-            _ = DisplaySelectedUserAsync(canonical);
+            RunGuarded(() => DisplaySelectedUserAsync(canonical), $"Couldn't show {canonical.DisplayNameOrFallback}");
         }
     }
 
     // ---------------------------------------------------------------- Actions
 
-    private async void EmailButton_Click(object sender, RoutedEventArgs e)
+    private void EmailButton_Click(object sender, RoutedEventArgs e)
     {
         if (Detail.User?.HasMail == true)
         {
-            await Windows.System.Launcher.LaunchUriAsync(new Uri($"mailto:{Detail.User.Mail}"));
+            Launch($"mailto:{Detail.User.Mail}", "Couldn't start an email", "No email app is set up on this PC.");
         }
     }
 
-    private async void CallButton_Click(object sender, RoutedEventArgs e)
+    private void CallButton_Click(object sender, RoutedEventArgs e)
     {
         if (Detail.User?.CallNumber is { } number)
         {
             // tel: opens the default calling app (Teams, Phone Link, ...).
-            await Windows.System.Launcher.LaunchUriAsync(new Uri($"tel:{new string(number.Where(c => char.IsDigit(c) || c == '+').ToArray())}"));
+            Launch($"tel:{new string(number.Where(c => char.IsDigit(c) || c == '+').ToArray())}",
+                   "Couldn't start a call", "No calling app (such as Teams or Phone Link) is set up on this PC.");
         }
     }
 
-    private async void TeamsButton_Click(object sender, RoutedEventArgs e)
+    private void TeamsButton_Click(object sender, RoutedEventArgs e)
     {
         if (Detail.User?.ChatAddress is { } address)
         {
-            await Windows.System.Launcher.LaunchUriAsync(new Uri($"https://teams.microsoft.com/l/chat/0/0?users={Uri.EscapeDataString(address)}"));
+            Launch($"https://teams.microsoft.com/l/chat/0/0?users={Uri.EscapeDataString(address)}",
+                   "Couldn't open Teams", "No browser or Teams app opened the chat link.");
         }
     }
 
-    private async void CopyEmailButton_Click(object sender, RoutedEventArgs e)
+    /// <summary>Opens a link in its default app, with an error bar if nothing opens it or it fails.</summary>
+    private void Launch(string uri, string failureTitle, string noHandlerMessage) =>
+        RunGuarded(async () =>
+        {
+            if (!await Windows.System.Launcher.LaunchUriAsync(new Uri(uri)))
+            {
+                ShowError(failureTitle, noHandlerMessage);
+            }
+        }, failureTitle);
+
+    private void CopyEmailButton_Click(object sender, RoutedEventArgs e)
     {
         if (Detail.User?.HasMail == true)
         {
-            await CopyWithFeedbackAsync((Button)sender, Detail.User.Mail!);
+            var mail = Detail.User.Mail!;
+            RunGuarded(() => CopyWithFeedbackAsync((Button)sender, mail), "Couldn't copy to the clipboard");
         }
     }
 
-    private async void CopyField_Click(object sender, RoutedEventArgs e)
+    private void CopyField_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: string value } button && !string.IsNullOrWhiteSpace(value))
         {
-            await CopyWithFeedbackAsync(button, value);
+            // Another app holding the clipboard open makes SetContent throw; that is reported, not fatal.
+            RunGuarded(() => CopyWithFeedbackAsync(button, value), "Couldn't copy to the clipboard");
         }
     }
 

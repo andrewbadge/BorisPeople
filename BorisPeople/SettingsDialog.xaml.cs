@@ -189,19 +189,20 @@ public sealed partial class SettingsDialog : Window
         _applyTheme(theme);
     }
 
+    // async void: the whole body is inside the try, so no error can escape to the dispatcher.
     private async void TestConnection_Click(object sender, RoutedEventArgs e)
     {
-        if (Validate() is { } problem)
-        {
-            ShowError(problem);
-            return;
-        }
-
-        ErrorText.Visibility = Visibility.Collapsed;
-        TestConnectionButton.IsEnabled = false;
-        ShowStatus(false, "Testing…", "Signing in to Microsoft Graph");
         try
         {
+            if (Validate() is { } problem)
+            {
+                ShowError(problem);
+                return;
+            }
+
+            ErrorText.Visibility = Visibility.Collapsed;
+            TestConnectionButton.IsEnabled = false;
+            ShowStatus(false, "Testing…", "Signing in to Microsoft Graph");
             var graph = new GraphService(new AuthService(TenantIdBox.Password.Trim(), ClientIdBox.Password.Trim(), () => WindowNative.GetWindowHandle(this)));
             var domain = await graph.TestConnectionAsync();
             ShowStatus(true, $"Connected to {domain ?? "your directory"}", "Sign-in and directory read succeeded");
