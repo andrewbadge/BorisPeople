@@ -1,57 +1,72 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-  <Package Name="Directory Viewer"
-           Manufacturer="DirectoryViewer"
-           Version="1.0.0.0"
+  <Package Name="Boris People"
+           Manufacturer="BorisPeople"
+           Version="$(var.Version)"
            UpgradeCode="7A9B4C12-5D83-4E21-9A61-3F8C20B1D4E9"
            Scope="perMachine">
 
     <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
+
+    <Icon Id="AppIcon" SourceFile="..\BorisPeople\Assets\BorisPeople.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
     <MediaTemplate EmbedCab="yes" />
 
     <StandardDirectory Id="ProgramFiles64Folder">
-      <Directory Id="INSTALLFOLDER" Name="DirectoryViewer" />
+      <Directory Id="INSTALLFOLDER" Name="BorisPeople" />
     </StandardDirectory>
 
     <StandardDirectory Id="ProgramMenuFolder">
-      <Directory Id="ApplicationProgramsFolder" Name="Directory Viewer" />
+      <Directory Id="ApplicationProgramsFolder" Name="Boris People" />
     </StandardDirectory>
 
     <Property Id="TENANTID" Secure="yes" />
     <Property Id="CLIENTID" Secure="yes" />
 
+    <!-- Start at sign-in for every user. Pass AUTOSTART=0 to install without it. -->
+    <Property Id="AUTOSTART" Value="1" Secure="yes" />
+
     <!-- Keep existing values on upgrade if none are passed -->
     <Property Id="PREV_TENANTID">
-      <RegistrySearch Root="HKLM" Key="SOFTWARE\DirectoryViewer" Name="TenantId" Type="raw" />
+      <RegistrySearch Root="HKLM" Key="SOFTWARE\BorisPeople" Name="TenantId" Type="raw" />
     </Property>
     <Property Id="PREV_CLIENTID">
-      <RegistrySearch Root="HKLM" Key="SOFTWARE\DirectoryViewer" Name="ClientId" Type="raw" />
+      <RegistrySearch Root="HKLM" Key="SOFTWARE\BorisPeople" Name="ClientId" Type="raw" />
     </Property>
     <SetProperty Id="TENANTID" Value="[PREV_TENANTID]" After="AppSearch"
                  Condition="NOT TENANTID AND PREV_TENANTID" />
     <SetProperty Id="CLIENTID" Value="[PREV_CLIENTID]" After="AppSearch"
                  Condition="NOT CLIENTID AND PREV_CLIENTID" />
 
-    <Feature Id="MainApplication" Title="Directory Viewer" Level="1">
-      <Files Directory="INSTALLFOLDER" Include="$(var.DirectoryViewer.TargetDir)**" />
+    <Feature Id="MainApplication" Title="Boris People" Level="1">
+      <ComponentGroupRef Id="ApplicationFiles" />
       <Component Id="StartMenuShortcut" Directory="ApplicationProgramsFolder">
         <Shortcut Id="ApplicationStartMenuShortcut"
-                  Name="Directory Viewer"
-                  Description="Entra ID Directory Viewer"
-                  Target="[INSTALLFOLDER]DirectoryViewer.exe"
+                  Name="Boris People"
+                  Description="Boris People"
+                  Target="[INSTALLFOLDER]BorisPeople.exe"
                   WorkingDirectory="INSTALLFOLDER" />
         <RemoveFolder Id="CleanUpShortCut" Directory="ApplicationProgramsFolder" On="uninstall" />
         <RegistryValue Root="HKCU"
-                       Key="Software\DirectoryViewer"
+                       Key="Software\BorisPeople"
                        Name="installed"
                        Type="integer"
                        Value="1"
+                       KeyPath="yes" />
+      </Component>
+      <!-- Users can still switch it off in Settings > Apps > Startup or Task Manager. -->
+      <Component Id="AutoStart" Directory="INSTALLFOLDER" Condition="AUTOSTART = &quot;1&quot;">
+        <RegistryValue Root="HKLM"
+                       Key="Software\Microsoft\Windows\CurrentVersion\Run"
+                       Name="BorisPeople"
+                       Type="string"
+                       Value="&quot;[INSTALLFOLDER]BorisPeople.exe&quot;"
                        KeyPath="yes" />
       </Component>
     </Feature>
 
     <Feature Id="Config">
       <Component Directory="INSTALLFOLDER" Condition="TENANTID AND CLIENTID">
-        <RegistryKey Root="HKLM" Key="SOFTWARE\DirectoryViewer">
+        <RegistryKey Root="HKLM" Key="SOFTWARE\BorisPeople">
           <RegistryValue Name="TenantId" Type="string" Value="[TENANTID]" KeyPath="yes" />
           <RegistryValue Name="ClientId" Type="string" Value="[CLIENTID]" />
         </RegistryKey>

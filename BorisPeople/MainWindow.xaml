@@ -1,0 +1,540 @@
+<Window
+    x:Class="BorisPeople.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:BorisPeople"
+    xmlns:models="using:BorisPeople.Models"
+    Title="Boris People">
+
+    <Window.SystemBackdrop>
+        <MicaBackdrop />
+    </Window.SystemBackdrop>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Header: title, count, Refresh, Compact / expand, Settings -->
+        <Grid Padding="20,10,16,12" ColumnSpacing="10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <FontIcon Glyph="&#xE716;" FontSize="20" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+            <TextBlock Grid.Column="1" Text="People" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <Border Grid.Column="2" Background="{ThemeResource SubtleFillColorSecondaryBrush}" CornerRadius="10" Padding="8,2" VerticalAlignment="Center">
+                <TextBlock x:Name="UserCountBadge" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </Border>
+
+            <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="8">
+                <Button x:Name="RefreshButton" Click="RefreshButton_Click"
+                        ToolTipService.ToolTip="Reload the directory from Microsoft Graph" AutomationProperties.Name="Refresh">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE72C;" FontSize="14" />
+                        <TextBlock x:Name="RefreshLabel" Text="Refresh" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="ViewToggleButton" Click="ViewToggleButton_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon x:Name="ViewToggleIcon" Glyph="&#xE73F;" FontSize="14" />
+                        <TextBlock x:Name="ViewToggleLabel" Text="Compact" />
+                    </StackPanel>
+                </Button>
+                <Button Click="SettingsButton_Click" ToolTipService.ToolTip="Settings" AutomationProperties.Name="Settings">
+                    <FontIcon Glyph="&#xE713;" FontSize="14" />
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <InfoBar x:Name="StatusInfoBar" Grid.Row="1" IsOpen="False" IsClosable="True" Margin="16,0,16,8" />
+
+        <!-- Shown when no Tenant ID / Client ID is configured -->
+        <Grid x:Name="NotConfiguredPanel" Grid.Row="2" Visibility="Collapsed" Padding="40">
+            <Border MaxWidth="560" VerticalAlignment="Center" HorizontalAlignment="Center"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1" CornerRadius="8" Padding="32">
+                <StackPanel Spacing="16">
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <FontIcon Glyph="&#xE7BA;" FontSize="28" Foreground="{ThemeResource SystemFillColorCautionBrush}" />
+                        <TextBlock Text="Not connected yet" Style="{StaticResource TitleTextBlockStyle}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               Text="Boris People needs the Directory (tenant) ID and Application (client) ID of your Entra app registration. Enter them in Settings. IT can also deploy them to HKLM\SOFTWARE\BorisPeople, and developers can use appsettings.json." />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="Open Settings" Style="{StaticResource AccentButtonStyle}" Click="SettingsButton_Click" />
+                        <Button Content="Check again" Click="RefreshButton_Click" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- Workspace. Large: list | contact card | organisation. Compact: the list column only,
+             with the contact card swapping in over it. -->
+        <Grid x:Name="MainWorkspaceGrid" Grid.Row="2" Padding="16,0,16,16" ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="ListColumn" Width="320" />
+                <ColumnDefinition x:Name="DetailColumn" Width="*" />
+                <ColumnDefinition x:Name="OrgColumn" Width="330" />
+            </Grid.ColumnDefinitions>
+
+            <!-- People list -->
+            <Border x:Name="ListCard"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1" CornerRadius="8">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Padding="14,14,14,10" Spacing="10">
+                        <Grid>
+                            <TextBox x:Name="SearchBox" Padding="32,5,10,6"
+                                     PlaceholderText="Search name, title or email"
+                                     AutomationProperties.Name="Search people"
+                                     TextChanged="SearchBox_TextChanged" />
+                            <FontIcon Glyph="&#xE721;" FontSize="14" Margin="11,0,0,0" HorizontalAlignment="Left"
+                                      IsHitTestVisible="False" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </Grid>
+
+                        <!-- Star column: the department pill shrinks (and trims) to whatever the filter pill leaves. -->
+                        <Grid ColumnSpacing="6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <DropDownButton x:Name="StatusFilterButton"
+                                            CornerRadius="13" MinHeight="26" Padding="10,2,8,3" FontSize="12"
+                                            Background="{ThemeResource AccentSubtleBackgroundBrush}"
+                                            BorderBrush="{ThemeResource AccentSubtleBorderBrush}"
+                                            Foreground="{ThemeResource AccentSubtleForegroundBrush}"
+                                            AutomationProperties.Name="Filter people">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon Glyph="&#xE71C;" FontSize="11" />
+                                    <TextBlock x:Name="StatusFilterText" />
+                                </StackPanel>
+                                <DropDownButton.Flyout>
+                                    <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                        <RadioMenuFlyoutItem x:Name="ActiveUsersFilterItem" Text="Active users" Tag="Active" GroupName="AccountStatus" IsChecked="True" Click="StatusFilter_Click" />
+                                        <RadioMenuFlyoutItem x:Name="DisabledUsersFilterItem" Text="Disabled users" Tag="Disabled" GroupName="AccountStatus" Click="StatusFilter_Click" />
+                                        <RadioMenuFlyoutItem x:Name="AllUsersFilterItem" Text="All users" Tag="All" GroupName="AccountStatus" Click="StatusFilter_Click" />
+                                        <MenuFlyoutSeparator />
+                                        <ToggleMenuFlyoutItem x:Name="HideGuestsFilterItem" Text="Hide guests" Click="ToggleFilter_Click" />
+                                        <ToggleMenuFlyoutItem x:Name="LicensedOnlyFilterItem" Text="Licensed only" Click="ToggleFilter_Click"
+                                                              ToolTipService.ToolTip="Hides accounts without a licence, such as shared, room and equipment mailboxes" />
+                                    </MenuFlyout>
+                                </DropDownButton.Flyout>
+                            </DropDownButton>
+
+                            <DropDownButton x:Name="DepartmentFilterButton" Grid.Column="1" HorizontalAlignment="Left"
+                                            CornerRadius="13" MinHeight="26" Padding="10,2,8,3" FontSize="12"
+                                            AutomationProperties.Name="Filter by department">
+                                <TextBlock x:Name="DepartmentFilterText" Text="All departments" TextTrimming="CharacterEllipsis" />
+                                <DropDownButton.Flyout>
+                                    <MenuFlyout x:Name="DepartmentFlyout" Placement="BottomEdgeAlignedLeft" />
+                                </DropDownButton.Flyout>
+                            </DropDownButton>
+                        </Grid>
+                    </StackPanel>
+
+                    <ListView x:Name="UsersListView" Grid.Row="1"
+                              Padding="0,0,0,8"
+                              SelectionMode="Single"
+                              IsItemClickEnabled="True"
+                              ItemClick="UsersListView_ItemClick"
+                              SelectionChanged="UsersListView_SelectionChanged">
+                        <ListView.GroupStyle>
+                            <GroupStyle HidesIfEmpty="True">
+                                <GroupStyle.HeaderContainerStyle>
+                                    <Style TargetType="ListViewHeaderItem">
+                                        <Setter Property="MinHeight" Value="0" />
+                                        <Setter Property="Margin" Value="0" />
+                                        <Setter Property="Padding" Value="16,10,12,4" />
+                                    </Style>
+                                </GroupStyle.HeaderContainerStyle>
+                                <GroupStyle.HeaderTemplate>
+                                    <DataTemplate x:DataType="models:UserGroup">
+                                        <TextBlock Text="{x:Bind Key}" FontSize="12" FontWeight="SemiBold"
+                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    </DataTemplate>
+                                </GroupStyle.HeaderTemplate>
+                            </GroupStyle>
+                        </ListView.GroupStyle>
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="models:DirectoryUser">
+                                <Grid Padding="0,8" ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <local:Avatar User="{x:Bind}" Size="36" />
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="{x:Bind DisplayNameOrFallback}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                                        <TextBlock Text="{x:Bind Subtitle}" FontSize="12" TextTrimming="CharacterEllipsis" MaxLines="1"
+                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+
+                    <ProgressRing x:Name="UsersLoadingRing" Grid.Row="1" Width="36" Height="36" IsActive="False" />
+                </Grid>
+            </Border>
+
+            <!-- Compact: contact card for the person picked from the list -->
+            <Border x:Name="CompactDetailCard" Visibility="Collapsed"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1" CornerRadius="8">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Border Padding="8" BorderThickness="0,0,0,1" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
+                        <Button Click="BackToList_Click" Background="Transparent" BorderThickness="0" Padding="8,4">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE72B;" FontSize="12" />
+                                <TextBlock Text="All people" FontSize="13" />
+                            </StackPanel>
+                        </Button>
+                    </Border>
+
+                    <ScrollViewer Grid.Row="1">
+                        <StackPanel Padding="16">
+                            <Grid ColumnSpacing="14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <local:Avatar User="{x:Bind Detail.User, Mode=OneWay}" Size="56" />
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Text="{x:Bind Detail.User.DisplayNameOrFallback, Mode=OneWay}" FontSize="20" FontWeight="SemiBold"
+                                               TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                    <TextBlock Text="{x:Bind Detail.TitleAndDepartment, Mode=OneWay}" FontSize="13" TextWrapping="Wrap"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid Margin="0,16,0,0" ColumnSpacing="6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Button Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch" Click="EmailButton_Click"
+                                        IsEnabled="{x:Bind Detail.User.HasMail, Mode=OneWay}"
+                                        ToolTipService.ToolTip="Email" AutomationProperties.Name="Email">
+                                    <FontIcon Glyph="&#xE715;" FontSize="14" />
+                                </Button>
+                                <Button Grid.Column="1" HorizontalAlignment="Stretch" Click="CallButton_Click"
+                                        IsEnabled="{x:Bind Detail.User.HasCallNumber, Mode=OneWay}"
+                                        ToolTipService.ToolTip="Call" AutomationProperties.Name="Call">
+                                    <FontIcon Glyph="&#xE717;" FontSize="14" />
+                                </Button>
+                                <Button Grid.Column="2" HorizontalAlignment="Stretch" Click="TeamsButton_Click"
+                                        IsEnabled="{x:Bind Detail.User.HasChatAddress, Mode=OneWay}"
+                                        ToolTipService.ToolTip="Chat in Teams" AutomationProperties.Name="Chat in Teams">
+                                    <FontIcon Glyph="&#xE8BD;" FontSize="14" />
+                                </Button>
+                                <Button Grid.Column="3" HorizontalAlignment="Stretch" Click="CopyEmailButton_Click"
+                                        IsEnabled="{x:Bind Detail.User.HasMail, Mode=OneWay}"
+                                        ToolTipService.ToolTip="Copy email" AutomationProperties.Name="Copy email">
+                                    <FontIcon Glyph="&#xE8C8;" FontSize="14" />
+                                </Button>
+                            </Grid>
+
+                            <ItemsControl Margin="0,16,0,0" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                                          ItemsSource="{x:Bind Detail.Fields, Mode=OneWay}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="models:ContactField">
+                                        <Grid Padding="0,9" ColumnSpacing="12" BorderThickness="0,0,0,1"
+                                              BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" Background="Transparent"
+                                              PointerEntered="Field_PointerEntered" PointerExited="Field_PointerExited">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="96" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{x:Bind Label}" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                                            <HyperlinkButton Grid.Column="1" Padding="0" FontSize="13" Content="{x:Bind Value}" NavigateUri="{x:Bind LinkUri}"
+                                                             Visibility="{x:Bind ShowAsLink}" />
+                                            <TextBlock Grid.Column="1" FontSize="13" Text="{x:Bind Value}" TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                                                       VerticalAlignment="Center" Visibility="{x:Bind ShowAsText}" />
+                                            <TextBlock Grid.Column="1" FontSize="13" Text="—" Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                                       VerticalAlignment="Center" Visibility="{x:Bind IsEmpty}" />
+                                            <Button Grid.Column="2" Opacity="0" Padding="6,3" Background="Transparent" BorderThickness="0"
+                                                    Tag="{x:Bind Value}" Visibility="{x:Bind HasValue}" Click="CopyField_Click"
+                                                    GotFocus="CopyField_GotFocus" LostFocus="CopyField_LostFocus"
+                                                    ToolTipService.ToolTip="Copy to clipboard" AutomationProperties.Name="Copy to clipboard">
+                                                <FontIcon Glyph="&#xE8C8;" FontSize="12" />
+                                            </Button>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <StackPanel Visibility="{x:Bind Detail.HasManager, Mode=OneWay}">
+                                <TextBlock Text="Reports to" FontSize="12" Margin="0,16,0,6" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="10,8" Click="ManagerButton_Click">
+                                    <Grid ColumnSpacing="10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <local:Avatar User="{x:Bind Detail.Manager, Mode=OneWay}" Size="28" />
+                                        <StackPanel Grid.Column="1">
+                                            <TextBlock Text="{x:Bind Detail.Manager.DisplayNameOrFallback, Mode=OneWay}" FontSize="13" FontWeight="SemiBold" />
+                                            <TextBlock Text="{x:Bind Detail.Manager.JobTitle, Mode=OneWay}" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        </StackPanel>
+                                        <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="10" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    </Grid>
+                                </Button>
+                            </StackPanel>
+
+                            <TextBlock Text="{x:Bind Detail.ReportsHeader, Mode=OneWay}" FontSize="12" Margin="0,16,0,4"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <ListView ItemsSource="{x:Bind Detail.Reports, Mode=OneWay}" SelectionMode="None" IsItemClickEnabled="True"
+                                      ItemClick="DirectReports_ItemClick">
+                                <ListView.ItemTemplate>
+                                    <DataTemplate x:DataType="models:DirectoryUser">
+                                        <Grid Padding="0,6" ColumnSpacing="10">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <local:Avatar User="{x:Bind}" Size="28" />
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock Text="{x:Bind DisplayNameOrFallback}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{x:Bind JobTitle}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
+                            <TextBlock Text="None" FontSize="13" Visibility="{x:Bind Detail.NoReports, Mode=OneWay}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+
+            <!-- Large: contact card -->
+            <Border x:Name="DetailCard" Grid.Column="1"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1" CornerRadius="8">
+                <Grid>
+                    <TextBlock Text="Select someone from the list to see their contact details and reporting line."
+                               Visibility="{x:Bind Detail.NoUser, Mode=OneWay}"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                               TextWrapping="Wrap" TextAlignment="Center" MaxWidth="320" />
+
+                    <ScrollViewer Visibility="{x:Bind Detail.HasUser, Mode=OneWay}">
+                        <StackPanel Padding="36,32">
+                            <Grid ColumnSpacing="24">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <local:Avatar User="{x:Bind Detail.User, Mode=OneWay}" Size="96" />
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                                    <TextBlock Text="{x:Bind Detail.User.DisplayNameOrFallback, Mode=OneWay}" FontSize="28" FontWeight="SemiBold"
+                                               TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                    <TextBlock Text="{x:Bind Detail.User.JobTitle, Mode=OneWay}" FontSize="16" TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,6,0,0">
+                                        <Border Padding="8,2" CornerRadius="4" BorderThickness="1"
+                                                Background="{ThemeResource SubtleFillColorSecondaryBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                                Visibility="{x:Bind Detail.User.HasDepartment, Mode=OneWay}">
+                                            <TextBlock Text="{x:Bind Detail.User.Department, Mode=OneWay}" FontSize="12" />
+                                        </Border>
+                                        <Border Padding="8,2" CornerRadius="4" BorderThickness="1"
+                                                Background="{ThemeResource SubtleFillColorSecondaryBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+                                            <TextBlock Text="{x:Bind Detail.User.KindLabel, Mode=OneWay}" FontSize="12" />
+                                        </Border>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Grid>
+
+                            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,24,0,0">
+                                <Button Style="{StaticResource AccentButtonStyle}" Click="EmailButton_Click" IsEnabled="{x:Bind Detail.User.HasMail, Mode=OneWay}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon Glyph="&#xE715;" FontSize="14" />
+                                        <TextBlock Text="Email" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Click="CallButton_Click" IsEnabled="{x:Bind Detail.User.HasCallNumber, Mode=OneWay}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon Glyph="&#xE717;" FontSize="14" />
+                                        <TextBlock Text="Call" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Click="TeamsButton_Click" IsEnabled="{x:Bind Detail.User.HasChatAddress, Mode=OneWay}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon Glyph="&#xE8BD;" FontSize="14" />
+                                        <TextBlock Text="Chat in Teams" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Click="CopyEmailButton_Click" IsEnabled="{x:Bind Detail.User.HasMail, Mode=OneWay}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon Glyph="&#xE8C8;" FontSize="14" />
+                                        <TextBlock Text="Copy email" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+
+                            <Rectangle Height="1" Margin="0,28,0,22" Fill="{ThemeResource DividerStrokeColorDefaultBrush}" />
+
+                            <TextBlock Text="Contact" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,14" />
+                            <ItemsRepeater ItemsSource="{x:Bind Detail.Fields, Mode=OneWay}">
+                                <ItemsRepeater.Layout>
+                                    <UniformGridLayout MaximumRowsOrColumns="2" MinItemWidth="200" ItemsStretch="Fill"
+                                                       MinRowSpacing="2" MinColumnSpacing="2" />
+                                </ItemsRepeater.Layout>
+                                <ItemsRepeater.ItemTemplate>
+                                    <DataTemplate x:DataType="models:ContactField">
+                                        <Grid Padding="14,12" CornerRadius="6" ColumnSpacing="8" RowSpacing="3"
+                                              Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                              PointerEntered="Field_PointerEntered" PointerExited="Field_PointerExited">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+                                            <TextBlock Text="{x:Bind Label}" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                            <HyperlinkButton Grid.Row="1" Padding="0" Content="{x:Bind Value}" NavigateUri="{x:Bind LinkUri}"
+                                                             Visibility="{x:Bind ShowAsLink}" />
+                                            <TextBlock Grid.Row="1" Text="{x:Bind Value}" TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                                                       Visibility="{x:Bind ShowAsText}" />
+                                            <TextBlock Grid.Row="1" Text="—" Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                                       Visibility="{x:Bind IsEmpty}" />
+                                            <Button Grid.Column="1" Grid.RowSpan="2" Opacity="0" Padding="6,3" VerticalAlignment="Center"
+                                                    Background="Transparent" BorderThickness="0"
+                                                    Tag="{x:Bind Value}" Visibility="{x:Bind HasValue}" Click="CopyField_Click"
+                                                    GotFocus="CopyField_GotFocus" LostFocus="CopyField_LostFocus"
+                                                    ToolTipService.ToolTip="Copy to clipboard" AutomationProperties.Name="Copy to clipboard">
+                                                <FontIcon Glyph="&#xE8C8;" FontSize="12" />
+                                            </Button>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsRepeater.ItemTemplate>
+                            </ItemsRepeater>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+
+            <!-- Large: organisation -->
+            <Border x:Name="OrgCard" Grid.Column="2"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1" CornerRadius="8">
+                <ScrollViewer>
+                    <StackPanel Padding="18,22">
+                        <Grid Margin="0,0,0,16">
+                            <TextBlock Text="Organisation" FontSize="16" FontWeight="SemiBold" />
+                            <ProgressRing Width="18" Height="18" HorizontalAlignment="Right"
+                                          IsActive="{x:Bind Detail.IsLoadingRelationships, Mode=OneWay}" />
+                        </Grid>
+
+                        <StackPanel Visibility="{x:Bind Detail.HasUser, Mode=OneWay}">
+                            <TextBlock Text="Reporting line" FontSize="12" Margin="0,0,0,8" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <ItemsRepeater ItemsSource="{x:Bind Detail.Chain, Mode=OneWay}">
+                                <ItemsRepeater.ItemTemplate>
+                                    <DataTemplate x:DataType="models:OrgChainItem">
+                                        <StackPanel>
+                                            <!-- Managers: clickable cards. The selected person: highlighted, not clickable. -->
+                                            <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="12,10"
+                                                    Visibility="{x:Bind IsNotCurrentSelection}" Click="ChainItem_Click">
+                                                <Grid ColumnSpacing="12">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <local:Avatar User="{x:Bind User}" Size="36" />
+                                                    <StackPanel Grid.Column="1">
+                                                        <TextBlock Text="{x:Bind RoleLabel}" FontSize="11" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                                        <TextBlock Text="{x:Bind User.DisplayNameOrFallback}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Text="{x:Bind User.JobTitle}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Button>
+                                            <Border Padding="12,10" CornerRadius="6" BorderThickness="1"
+                                                    Background="{ThemeResource AccentSubtleBackgroundBrush}" BorderBrush="{ThemeResource AccentSubtleBorderBrush}"
+                                                    Visibility="{x:Bind IsCurrentSelection}">
+                                                <Grid ColumnSpacing="12">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <local:Avatar User="{x:Bind User}" Size="36" />
+                                                    <StackPanel Grid.Column="1">
+                                                        <TextBlock Text="{x:Bind RoleLabel}" FontSize="11" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                                        <TextBlock Text="{x:Bind User.DisplayNameOrFallback}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Text="{x:Bind User.JobTitle}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Border>
+                                            <Rectangle Width="1" Height="14" Margin="30,0,0,0" HorizontalAlignment="Left"
+                                                       Fill="{ThemeResource ControlStrongStrokeColorDefaultBrush}"
+                                                       Visibility="{x:Bind ShowConnectorBelow}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsRepeater.ItemTemplate>
+                            </ItemsRepeater>
+
+                            <Rectangle Height="1" Margin="0,20,0,16" Fill="{ThemeResource DividerStrokeColorDefaultBrush}" />
+
+                            <TextBlock Text="{x:Bind Detail.ReportsHeader, Mode=OneWay}" FontSize="12" Margin="0,0,0,6"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <ListView ItemsSource="{x:Bind Detail.Reports, Mode=OneWay}" SelectionMode="None" IsItemClickEnabled="True"
+                                      ItemClick="DirectReports_ItemClick">
+                                <ListView.ItemTemplate>
+                                    <DataTemplate x:DataType="models:DirectoryUser">
+                                        <Grid Padding="0,8" ColumnSpacing="12">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <local:Avatar User="{x:Bind}" Size="32" />
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock Text="{x:Bind DisplayNameOrFallback}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{x:Bind JobTitle}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                            </StackPanel>
+                                            <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="10" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
+                            <TextBlock Text="No direct reports" FontSize="13" Padding="0,6" Visibility="{x:Bind Detail.NoReports, Mode=OneWay}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

@@ -1,0 +1,13 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+  </Configurations>
+  <Project Path="BorisPeople.Installer/BorisPeople.Installer.wixproj" Type="b7dd6f7e-def8-4e67-b5b7-07ef123db6f0">
+    <!-- The installer publishes the app itself; building both at once collides on its obj files. -->
+    <BuildDependency Project="BorisPeople/BorisPeople.csproj" />
+    <Platform Project="x64" />
+  </Project>
+  <Project Path="BorisPeople/BorisPeople.csproj">
+    <Platform Project="x64" />
+  </Project>
+</Solution>

@@ -1,6 +1,6 @@
-# Directory Viewer
+# Boris People
 
-Windows desktop app (WinUI 3 / .NET 8) that shows Entra ID users, their contact details, and reporting relationships using Microsoft Graph.
+Windows desktop app (WinUI 3 / .NET 10) that shows Entra ID users, their contact details, and reporting relationships using Microsoft Graph.
 
 ## Features
 
@@ -9,33 +9,28 @@ Windows desktop app (WinUI 3 / .NET 8) that shows Entra ID users, their contact 
   - **Left pane**: Searchable, department-filterable directory of Entra ID users (`GET /users`).
   - **Center pane**: Full contact card (`displayName`, `mail`, `jobTitle`, `department`, `businessPhones`, `mobilePhone`, `officeLocation`), profile photo (`GET /users/{id}/photo/$value`), and clickable immediate manager (`GET /users/{id}/manager`).
   - **Right pane**: Full upward management chain (`GET /users/{id}?$expand=manager($levels=max)&$count=true` with `ConsistencyLevel: eventual`) and one-level direct reports (`GET /users/{id}/directReports`). Click any person in the chain or direct reports to navigate to them.
-- **Registry + `appsettings.json` Configuration**:
-  - Installed builds read `HKLM\SOFTWARE\DirectoryViewer` (`TenantId` and `ClientId`).
-  - Local development builds fall back to `appsettings.json` (git-ignored).
-  - Displays a clear "Application Not Configured" setup screen if both are missing.
+- **Configuration** (first found wins):
+  - `HKLM\SOFTWARE\BorisPeople` (`TenantId` and `ClientId`), set by the MSI / Intune. Shown read-only in Settings.
+  - `HKCU\Software\BorisPeople`, set from the in-app **Settings** dialog (gear button). The app offers to open it on launch if nothing is configured.
+  - `appsettings.json` (git-ignored) for local development.
+  - Filter choices (status, department, hide guests, licensed only) are remembered per user in `HKCU\Software\BorisPeople`.
+- **Logging** with NLog to `%LOCALAPPDATA%\BorisPeople\logs\BorisPeople-<date>.log` (14 days kept). Change the level in `nlog.config` next to the exe.
+- **Starts at sign-in** once installed (`HKLM\...\CurrentVersion\Run`). Install with `AUTOSTART=0` to leave it out; users can also turn it off in Settings > Apps > Startup.
 
 ## Project Structure
 
-- `DirectoryViewer.sln` – Visual Studio 2022 solution (`x64`)
-- `src/DirectoryViewer/` – WinUI 3 (.NET 8) Windows desktop application
-  - `Services/ConfigurationService.cs` – Reads `HKLM\SOFTWARE\DirectoryViewer` with fallback to `appsettings.json`
+- `BorisPeople.slnx` – Visual Studio solution (`x64`)
+- `Directory.Build.props` – shared build settings and the version stamped on the app and MSI
+- `BorisPeople/` – WinUI 3 (.NET 10) Windows desktop application
+  - `Services/ConfigurationService.cs` – Reads the IDs from HKLM, then HKCU (Settings dialog), then `appsettings.json`; stores per-user preferences
   - `Services/AuthService.cs` – MSAL + Windows Broker authentication
   - `Services/GraphService.cs` – Microsoft Graph REST calls for users, photos, manager, management chain, and direct reports
   - `MainWindow.xaml` / `MainWindow.xaml.cs` – 3-column split view UI
-- `installer/DirectoryViewer.Installer/` – WiX v4+ MSI installer project (`Package.wxs`)
+- `BorisPeople.Installer/` – WiX 4.0.5 MSI installer project (`Package.wxs`)
 
 ## App registration
 
-Each organisation creates its own. An Entra-joined device provides single sign-on, but a registration is still required.
-
-1. Entra admin center > App registrations > New registration (single tenant).
-2. Authentication > Add a platform > Mobile and desktop applications.
-3. Add redirect URI: `ms-appx-web://microsoft.aad.brokerplugin/{client_id}`
-4. API permissions > Microsoft Graph > Delegated > `User.Read.All`.
-5. Grant admin consent.
-6. Note the Application (client) ID and Directory (tenant) ID.
-
-No client secret or certificate is needed.
+Each organisation creates its own: a single-tenant public client with the broker redirect URI and delegated `User.Read.All` with admin consent. No client secret or certificate is needed. Step-by-step guide: [docs/entra-registration.md](docs/entra-registration.md).
 
 ## Graph calls
 
@@ -50,7 +45,7 @@ No client secret or certificate is needed.
 
 ## Configuration
 
-Installed copies read `HKLM\SOFTWARE\DirectoryViewer`. Developers running from source can copy `src/DirectoryViewer/appsettings.example.json` to `src/DirectoryViewer/appsettings.json` (which is excluded via `.gitignore`):
+Installed copies read `HKLM\SOFTWARE\BorisPeople`; otherwise users can enter the IDs in the app's **Settings** dialog (saved to `HKCU\Software\BorisPeople`). Developers running from source can copy `BorisPeople/appsettings.example.json` to `BorisPeople/appsettings.json` (which is excluded via `.gitignore`):
 
 ```json
 {
@@ -64,26 +59,26 @@ Installed copies read `HKLM\SOFTWARE\DirectoryViewer`. Developers running from s
 ## Building on Windows
 
 Prerequisites:
-- .NET 8 SDK and Visual Studio 2022 with the **Windows application development** workload.
+- .NET 10 SDK and Visual Studio 2026 with the **Windows application development** workload and the **MSVC Build Tools for x64/x86** component.
 
 Build the application:
 
 ```powershell
-dotnet build src/DirectoryViewer/DirectoryViewer.csproj -c Release -p:Platform=x64
+dotnet build BorisPeople/BorisPeople.csproj -c Release -p:Platform=x64
 ```
 
-Build the MSI installer (`DirectoryViewer.msi`):
+Build the MSI installer (`BorisPeople.msi`):
 
 ```powershell
-dotnet build installer/DirectoryViewer.Installer/DirectoryViewer.Installer.wixproj -c Release -p:Platform=x64
+dotnet build BorisPeople.Installer/BorisPeople.Installer.wixproj -c Release -p:Platform=x64
 ```
 
 ## Silent install & Intune
 
-Install silently and populate `HKLM\SOFTWARE\DirectoryViewer`:
+Install silently and populate `HKLM\SOFTWARE\BorisPeople`:
 
 ```cmd
-msiexec /i DirectoryViewer.msi TENANTID=<guid> CLIENTID=<guid> /qn
+msiexec /i BorisPeople.msi TENANTID=<guid> CLIENTID=<guid> /qn
 ```
 
-For Microsoft Intune, deploy as a line-of-business app with `TENANTID=<guid> CLIENTID=<guid> /qn` as command-line arguments, or wrap as a Win32 app using the full `msiexec` command. Existing `TenantId` and `ClientId` values in the registry are preserved automatically on upgrade if no parameters are passed.
+For Microsoft Intune, deploy as a line-of-business app with `TENANTID=<guid> CLIENTID=<guid> /qn` (add `AUTOSTART=0` to not start the app at sign-in) as command-line arguments, or wrap as a Win32 app using the full `msiexec` command. Existing `TenantId` and `ClientId` values in the registry are preserved automatically on upgrade if no parameters are passed.
