@@ -12,14 +12,36 @@ public partial class App : Application
     {
         Log.Info("Boris People {Version} starting", typeof(App).Assembly.GetName().Version);
 
-        // Log anything that would otherwise crash the app silently.
-        UnhandledException += (_, e) => Log.Fatal(e.Exception, "Unhandled UI exception");
+        // The last line of defence; every handler is meant to catch its own errors first.
+        // An error raised on the UI thread is marked handled, so the app keeps running, and shown
+        // in the main window's error bar.
+        UnhandledException += (_, e) =>
+        {
+            Log.Error(e.Exception, "Unhandled UI exception");
+            e.Handled = true;
+            try
+            {
+                (_window as MainWindow)?.ShowUnexpectedError(e.Exception);
+            }
+            catch (Exception showError)
+            {
+                Log.Error(showError, "Couldn't show the unhandled exception");
+            }
+        };
+
+        // A background-thread error can't be stopped from ending the process, but it is logged first.
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
         {
             Log.Fatal(e.ExceptionObject as Exception, "Unhandled exception");
             LogManager.Flush();
         };
-        TaskScheduler.UnobservedTaskException += (_, e) => Log.Error(e.Exception, "Unobserved task exception");
+
+        // A failed task nobody awaited: log it and mark it observed so it is never escalated.
+        TaskScheduler.UnobservedTaskException += (_, e) =>
+        {
+            Log.Error(e.Exception, "Unobserved task exception");
+            e.SetObserved();
+        };
 
         InitializeComponent();
     }
