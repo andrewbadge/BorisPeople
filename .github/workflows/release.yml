@@ -177,7 +177,7 @@ jobs:
           New-Item -ItemType Directory -Force upload | Out-Null
           Copy-Item "BorisPeople.Installer\bin\x64\Release\BorisPeople.msi" "upload\BorisPeople-${{ needs.version.outputs.version }}.msi"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows
           path: upload/
@@ -194,7 +194,7 @@ jobs:
       # Checked out only so gh has a repository to work in; nothing is built here.
       - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: downloads
           merge-multiple: true

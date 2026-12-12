@@ -92,7 +92,7 @@ jobs:
       # releases have no use for it, and at ~77 MB each they would only eat storage.
       - name: Upload the PR's MSI
         if: github.event_name == 'pull_request'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: BorisPeople-pr${{ github.event.pull_request.number }}-msi
           path: BorisPeople.Installer/bin/x64/Release/BorisPeople.msi
