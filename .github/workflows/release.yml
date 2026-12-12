@@ -1,0 +1,245 @@
+name: Release
+
+# Publishes a GitHub Release with the MSI attached. Run manually from the Actions tab:
+# Actions -> Release -> "Run workflow".
+#
+# Releasing is a deliberate act rather than something a tag push triggers as a side effect.
+#
+# The version is NOT an input. It is read from <Version> in Directory.Build.props, which is the
+# same value stamped onto the exe and the MSI, so the release can never disagree with what the
+# installed app says about itself. Every PR that changes the app raises it (the Build workflow
+# enforces that), so releasing is just: merge, then run this workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      prerelease:
+        description: 'Mark as a pre-release'
+        type: boolean
+        required: false
+        default: false
+      force:
+        description: 'Release even if this version is not higher than the latest existing release'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+#   version ── windows ── publish
+jobs:
+  version:
+    # Decides the version and checks the tag before anything is built, so a bad version fails in
+    # seconds rather than after the build.
+    runs-on: ubuntu-latest
+
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # Needed to see existing tags for the ordering check below.
+
+      - name: Read version from Directory.Build.props
+        id: version
+        shell: pwsh
+        run: |
+          # The single source of truth: this same value is stamped onto the exe and the MSI.
+          $props = 'Directory.Build.props'
+          $raw = ([xml](Get-Content $props)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+
+          if (-not $raw) {
+            Write-Error "No <Version> found in $props. That file is the source of truth for the release version."
+            exit 1
+          }
+
+          $version = "$raw".Trim()
+          Write-Host "Version from ${props}: $version"
+
+          if ($version -notmatch '^\d+\.\d+\.\d+$') {
+            Write-Error "'$version' in $props is not usable. Use major.minor.patch, e.g. 1.1.0. An MSI ProductVersion cannot carry a suffix such as -rc1."
+            exit 1
+          }
+
+          # The first two MSI version fields are 0-255 and the third 0-65535; Windows ignores or
+          # truncates anything larger, which would make upgrades unpredictable.
+          $parts = $version.Split('.') | ForEach-Object { [int]$_ }
+          if ($parts[0] -gt 255 -or $parts[1] -gt 255 -or $parts[2] -gt 65535) {
+            Write-Error "Version $version is outside what an MSI can represent (255.255.65535)."
+            exit 1
+          }
+
+          $tag = "v$version"
+
+          if (git tag --list $tag) {
+            Write-Error "Tag $tag already exists. Raise <Version> in Directory.Build.props, or delete the existing tag and release first."
+            exit 1
+          }
+
+          # MajorUpgrade will not replace an installed copy unless the version increases, so a
+          # release that goes backwards would install but never supersede anything.
+          $existing = git tag --list 'v*' |
+            ForEach-Object { $_ -replace '^v', '' } |
+            Where-Object { $_ -match '^\d+\.\d+\.\d+$' } |
+            ForEach-Object { [version]$_ } |
+            Sort-Object -Descending |
+            Select-Object -First 1
+
+          if ($existing) {
+            Write-Host "Latest existing release: v$existing"
+            if ([version]$version -le $existing) {
+              if ('${{ github.event.inputs.force }}' -ne 'true') {
+                Write-Error "Version $version is not higher than the latest release ($existing). Installed copies would not upgrade. Raise <Version> in Directory.Build.props, or re-run with 'force' if this is deliberate."
+                exit 1
+              }
+              Write-Warning "Version $version is not higher than $existing, continuing because force was set."
+            }
+          } else {
+            Write-Host "No previous release found; this is the first."
+          }
+
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          Write-Host "Releasing $tag"
+
+  windows:
+    needs: version
+
+    # Windows is not a preference: the app targets net10.0-windows and WiX only runs on Windows.
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      # No -p:Version override: the build takes it from Directory.Build.props like every other
+      # build does. The verification below then checks that file all the way through to the MSI,
+      # rather than checking the workflow against a value the workflow itself supplied.
+      - name: Build app and MSI
+        run: dotnet build BorisPeople.slnx -c Release -p:Platform=x64
+
+      - name: Verify the MSI looks right
+        shell: pwsh
+        run: |
+          # Guard against shipping a package that built but is wrong. Cheap compared to publishing
+          # a broken installer under a permanent version number.
+          $msi = "BorisPeople.Installer\bin\x64\Release\BorisPeople.msi"
+          if (-not (Test-Path $msi)) { throw "MSI was not produced at $msi" }
+
+          $installer = New-Object -ComObject WindowsInstaller.Installer
+          $db = $installer.GetType().InvokeMember("OpenDatabase","InvokeMethod",$null,$installer,@((Resolve-Path $msi).Path, 0))
+
+          # Runs a query against the MSI's tables and returns each row as "col1|col2|...".
+          function Invoke-MsiQuery($sql, $columns) {
+            $view = $db.GetType().InvokeMember("OpenView","InvokeMethod",$null,$db,@($sql))
+            $view.GetType().InvokeMember("Execute","InvokeMethod",$null,$view,$null)
+            $rows = @()
+            while ($true) {
+              $record = $view.GetType().InvokeMember("Fetch","InvokeMethod",$null,$view,$null)
+              if ($null -eq $record) { break }
+              $values = @()
+              for ($c = 1; $c -le $columns; $c++) {
+                $values += $record.GetType().InvokeMember("StringData","GetProperty",$null,$record,@($c))
+              }
+              $rows += ,($values -join '|')
+            }
+            $rows
+          }
+
+          $expected = '${{ needs.version.outputs.version }}'
+          $properties = Invoke-MsiQuery "SELECT ``Property``, ``Value`` FROM ``Property``" 2
+          $actual = ($properties | Where-Object { $_ -like 'ProductVersion|*' }) -replace '^ProductVersion\|', ''
+          if ($actual -ne $expected) { throw "MSI ProductVersion is '$actual', expected '$expected'" }
+
+          $files = Invoke-MsiQuery "SELECT ``FileName`` FROM ``File``" 1
+          foreach ($required in @('BorisPeople.exe', 'nlog.config', 'BorisPeople.ico')) {
+            if (-not ($files | Where-Object { $_ -like "*$required" })) { throw "$required is missing from the MSI" }
+          }
+
+          # appsettings.json holds a developer's own tenant and client IDs; it must never ship.
+          if ($files | Where-Object { $_ -like '*appsettings.json' }) { throw "appsettings.json is in the MSI" }
+
+          # Per-machine on purpose: it writes the IDs and the sign-in Run entry to HKLM.
+          if (-not ($properties | Where-Object { $_ -eq 'ALLUSERS|1' })) { throw "ALLUSERS is not 1 - the package is no longer per-machine" }
+
+          Write-Host "MSI verified: version $actual, $($files.Count) files, per-machine scope"
+
+      # Named after the version so downloads stay distinguishable once saved.
+      - name: Name the MSI for the release
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force upload | Out-Null
+          Copy-Item "BorisPeople.Installer\bin\x64\Release\BorisPeople.msi" "upload\BorisPeople-${{ needs.version.outputs.version }}.msi"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: upload/
+          if-no-files-found: error
+
+  publish:
+    needs: [version, windows]
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write # Create the tag and the release.
+
+    steps:
+      # Checked out only so gh has a repository to work in; nothing is built here.
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: downloads
+          merge-multiple: true
+
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = '${{ needs.version.outputs.version }}'
+          $tag = '${{ needs.version.outputs.tag }}'
+
+          $msi = "BorisPeople-$version.msi"
+          $assets = @(Get-ChildItem downloads -File | ForEach-Object { $_.FullName })
+          if (-not ($assets | Where-Object { (Split-Path $_ -Leaf) -eq $msi })) { throw "$msi was not downloaded" }
+
+          # Built as an array rather than a here-string: PowerShell treats a backtick as an escape
+          # character, so markdown code spans inside a here-string would be silently mangled.
+          # Written to a file and passed with --notes-file to avoid multi-line argument quoting.
+          $notes = @(
+            '## Install',
+            '',
+            "Run $msi. It installs for all users of the PC, so it needs administrator rights, and it",
+            'includes everything the app needs (no .NET or Windows App SDK install). Windows 10 or 11, x64.',
+            '',
+            'Your organisation needs an Entra ID app registration first: see docs/entra-registration.md.',
+            'To deploy it with the IDs built in (for example from Intune):',
+            '',
+            '    msiexec /i ' + $msi + ' TENANTID=<tenant-id> CLIENTID=<client-id> /qn',
+            '',
+            'Without them, each user enters the IDs in Settings the first time the app opens. Add',
+            'AUTOSTART=0 to install without starting at sign-in. See docs/install.md for the details.',
+            '',
+            '**Upgrading:** install over the top. Quit the running app first with Ctrl+Q, since closing',
+            'the window only minimises it.'
+          )
+          Set-Content -Path release-notes.md -Value $notes -Encoding utf8
+
+          # gh creates the tag at the checked-out commit, so there is no separate tag push to get
+          # out of step with the release. --generate-notes appends the merged PRs since the last one.
+          $arguments = @($tag) + $assets + @('--title', $tag, '--notes-file', 'release-notes.md', '--generate-notes', '--target', $env:GITHUB_SHA)
+          if ('${{ github.event.inputs.prerelease }}' -eq 'true') { $arguments += '--prerelease' }
+
+          gh release create @arguments
+
+          "### Released $tag" >> $env:GITHUB_STEP_SUMMARY
+          "" >> $env:GITHUB_STEP_SUMMARY
+          foreach ($file in $assets) { "- $(Split-Path $file -Leaf)" >> $env:GITHUB_STEP_SUMMARY }

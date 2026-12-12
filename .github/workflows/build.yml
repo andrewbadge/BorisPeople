@@ -1,0 +1,142 @@
+name: Build
+
+# Continuous integration: builds the app and the MSI on every push to main and every PR into main,
+# and on PRs checks that a change to the app raises its version.
+#
+# The MSI is built and checked on every run, because the installer is part of the solution and a
+# broken package should fail the PR rather than surface only when the Release workflow is run.
+# Only PR builds keep their MSI (for a week), so a change can be installed and tried before merging.
+#
+# This workflow never publishes a release. That is the Release workflow, which is run manually.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Supersede an in-flight run when a PR is pushed to again. Runs on main are not cancelled, so every
+# merged commit keeps a green tick.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Windows
+    # Windows is not a preference: the app targets net10.0-windows and WiX only runs on Windows.
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      # Builds the app, then the installer, which publishes a self-contained copy of the app and
+      # harvests it into the MSI. WiX 4.0.5 comes from NuGet (the .wixproj's SDK), so no WiX tool
+      # install is needed. No -p:Version override: the version comes from Directory.Build.props.
+      - name: Build app and MSI
+        run: dotnet build BorisPeople.slnx -c Release -p:Platform=x64
+
+      - name: Verify the MSI looks right
+        shell: pwsh
+        run: |
+          # Cheap guard against a package that built but is wrong. The version is not checked
+          # here; the Release workflow checks it against the value it is about to publish.
+          $msi = "BorisPeople.Installer\bin\x64\Release\BorisPeople.msi"
+          if (-not (Test-Path $msi)) { throw "MSI was not produced at $msi" }
+
+          $installer = New-Object -ComObject WindowsInstaller.Installer
+          $db = $installer.GetType().InvokeMember("OpenDatabase","InvokeMethod",$null,$installer,@((Resolve-Path $msi).Path, 0))
+
+          # Runs a query against the MSI's tables and returns each row as "col1|col2|...".
+          function Invoke-MsiQuery($sql, $columns) {
+            $view = $db.GetType().InvokeMember("OpenView","InvokeMethod",$null,$db,@($sql))
+            $view.GetType().InvokeMember("Execute","InvokeMethod",$null,$view,$null)
+            $rows = @()
+            while ($true) {
+              $record = $view.GetType().InvokeMember("Fetch","InvokeMethod",$null,$view,$null)
+              if ($null -eq $record) { break }
+              $values = @()
+              for ($c = 1; $c -le $columns; $c++) {
+                $values += $record.GetType().InvokeMember("StringData","GetProperty",$null,$record,@($c))
+              }
+              $rows += ,($values -join '|')
+            }
+            $rows
+          }
+
+          # File names in the File table are "SHORT~1|LongName.ext"; match on the long name.
+          $files = Invoke-MsiQuery "SELECT ``FileName`` FROM ``File``" 1
+          foreach ($required in @('BorisPeople.exe', 'nlog.config', 'BorisPeople.ico')) {
+            if (-not ($files | Where-Object { $_ -like "*$required" })) { throw "$required is missing from the MSI" }
+          }
+
+          # appsettings.json holds a developer's own tenant and client IDs; it must never ship.
+          if ($files | Where-Object { $_ -like '*appsettings.json' }) { throw "appsettings.json is in the MSI" }
+
+          # Per-machine on purpose: it writes the IDs and the sign-in Run entry to HKLM.
+          $properties = Invoke-MsiQuery "SELECT ``Property``, ``Value`` FROM ``Property``" 2
+          if (-not ($properties | Where-Object { $_ -eq 'ALLUSERS|1' })) { throw "ALLUSERS is not 1 - the package is no longer per-machine" }
+
+          Write-Host "MSI verified: $($files.Count) files, per-machine scope"
+
+      # PR builds keep their MSI so a change can be installed and tried before it is merged (the
+      # run's Summary page, under Artifacts). Only for PRs, and only for a week: builds of main and
+      # releases have no use for it, and at ~77 MB each they would only eat storage.
+      - name: Upload the PR's MSI
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: BorisPeople-pr${{ github.event.pull_request.number }}-msi
+          path: BorisPeople.Installer/bin/x64/Release/BorisPeople.msi
+          if-no-files-found: error
+          retention-days: 7
+
+  version:
+    name: Version raised
+    # Every change to the app must ship under a new version, or the MSI would not upgrade the copy
+    # already installed. Docs-only and workflow-only PRs are exempt, and so are Dependabot's: it
+    # cannot edit Directory.Build.props, and the Release workflow refuses an already-tagged version,
+    # so dependency updates get their patch bump before the next release instead.
+    if: github.event_name == 'pull_request' && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # Needed to read Directory.Build.props as it is on main.
+
+      - name: Check <Version> in Directory.Build.props was raised
+        shell: pwsh
+        run: |
+          $base = "origin/${{ github.base_ref }}"
+
+          # Only the app and its installer count; README, docs/ and .github/ changes do not.
+          $changed = git diff --name-only "$base...HEAD"
+          $app = @($changed | Where-Object { $_ -match '^(BorisPeople|BorisPeople\.Installer)/' })
+          if ($app.Count -eq 0) {
+            Write-Host "No app or installer changes, so no new version is needed."
+            exit 0
+          }
+          Write-Host "App or installer files changed:"; $app | ForEach-Object { Write-Host "  $_" }
+
+          # The first <Version> in the file, from the given XML text.
+          function Get-Version([string]$xml) {
+            ([xml]$xml).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          }
+          $old = Get-Version ((git show "${base}:Directory.Build.props") -join "`n")
+          $new = Get-Version (Get-Content Directory.Build.props -Raw)
+
+          if ([version]$new -le [version]$old) {
+            Write-Error ("<Version> is $new, the same as or lower than main's $old. Raise it in Directory.Build.props: " +
+                         "the minor number for a new feature (1.2.0 -> 1.3.0), the patch number for a fix (1.2.0 -> 1.2.1).")
+            exit 1
+          }
+          Write-Host "Version raised: $old -> $new"
