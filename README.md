@@ -83,8 +83,9 @@ the installer includes everything the app needs.
 3. **Open Boris People** from the Start menu. It signs in with your Windows account and loads the
    directory. From then on it starts when you sign in.
 
-There is no published release yet: build `BorisPeople.msi` with
-[Building from source](docs/building.md), or get it from your IT team.
+Download `BorisPeople.msi` from the
+[latest release](https://github.com/andrewbadge/BorisPeople/releases/latest), or build it yourself
+with [Building from source](docs/building.md).
 
 ## Documentation
 
