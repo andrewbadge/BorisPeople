@@ -1,10 +1,11 @@
 using Microsoft.Identity.Client;
 using Microsoft.Identity.Client.Broker;
 
-namespace DirectoryViewer.Services;
+namespace BorisPeople.Services;
 
 public sealed class AuthService
 {
+    private static readonly NLog.Logger Log = NLog.LogManager.GetCurrentClassLogger();
     private static readonly string[] Scopes = ["User.Read.All"];
     private readonly IPublicClientApplication _app;
 
@@ -18,24 +19,32 @@ public sealed class AuthService
             .Build();
     }
 
+    /// <summary>The signed-in account (e.g. someone@contoso.com) after the first token.</summary>
+    public string? AccountUsername { get; private set; }
+
     public async Task<AuthenticationResult> AcquireTokenAsync(CancellationToken cancellationToken = default)
     {
+        AuthenticationResult result;
         try
         {
             var accounts = await _app.GetAccountsAsync().ConfigureAwait(false);
             var account = accounts.FirstOrDefault() ?? PublicClientApplication.OperatingSystemAccount;
 
-            return await _app
+            result = await _app
                 .AcquireTokenSilent(Scopes, account)
                 .ExecuteAsync(cancellationToken)
                 .ConfigureAwait(false);
         }
-        catch (MsalUiRequiredException)
+        catch (MsalUiRequiredException ex)
         {
-            return await _app
+            Log.Info("Silent sign-in needs interaction ({ErrorCode}); prompting", ex.ErrorCode);
+            result = await _app
                 .AcquireTokenInteractive(Scopes)
                 .ExecuteAsync(cancellationToken)
                 .ConfigureAwait(false);
         }
+
+        AccountUsername = result.Account?.Username;
+        return result;
     }
 }

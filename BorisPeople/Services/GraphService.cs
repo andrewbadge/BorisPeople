@@ -1,14 +1,14 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
-using DirectoryViewer.Models;
+using BorisPeople.Models;
 
-namespace DirectoryViewer.Services;
+namespace BorisPeople.Services;
 
 public sealed class GraphService
 {
     private const string BaseUrl = "https://graph.microsoft.com/v1.0";
-    private const string UserSelectFields = "id,displayName,mail,jobTitle,department,businessPhones,mobilePhone,officeLocation";
+    private const string UserSelectFields = "id,accountEnabled,userType,assignedLicenses,displayName,mail,userPrincipalName,jobTitle,department,businessPhones,mobilePhone,officeLocation";
 
     private static readonly HttpClient HttpClient = new();
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -24,7 +24,7 @@ public sealed class GraphService
     }
 
     /// <summary>
-    /// All users (paged): GET /users?$select=id,displayName,mail,jobTitle,department,businessPhones,mobilePhone,officeLocation
+    /// All users (paged): GET /users?$select=id,accountEnabled,userType,assignedLicenses,displayName,mail,userPrincipalName,jobTitle,department,businessPhones,mobilePhone,officeLocation
     /// </summary>
     public async Task<List<DirectoryUser>> GetAllUsersAsync(CancellationToken cancellationToken = default)
     {
@@ -52,6 +52,21 @@ public sealed class GraphService
             .OrderBy(u => u.DisplayNameOrFallback, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
     }
+
+    /// <summary>
+    /// Connection test for Settings: signs in and reads one user (GET /users?$top=1).
+    /// Returns the signed-in account's domain; throws with Graph's error if it fails.
+    /// </summary>
+    public async Task<string?> TestConnectionAsync(CancellationToken cancellationToken = default)
+    {
+        using var request = await CreateRequestAsync(HttpMethod.Get, $"{BaseUrl}/users?$top=1&$select=id", cancellationToken).ConfigureAwait(false);
+        using var response = await HttpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        await EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
+        return AccountDomain;
+    }
+
+    /// <summary>Domain of the signed-in account, e.g. contoso.com.</summary>
+    public string? AccountDomain => _authService.AccountUsername?.Split('@').LastOrDefault();
 
     /// <summary>
     /// Manager: GET /users/{id}/manager

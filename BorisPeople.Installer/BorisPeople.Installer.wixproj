@@ -1,0 +1,35 @@
+<Project Sdk="WixToolset.Sdk/4.0.5">
+  <PropertyGroup>
+    <OutputName>BorisPeople</OutputName>
+    <OutputType>Package</OutputType>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <Platform>x64</Platform>
+    <DefineConstants>Version=$(Version)</DefineConstants>
+    <StageDir>$(MSBuildProjectDirectory)\obj\stage\</StageDir>
+    <!-- ICE03: some Windows App SDK resource files (gd-gb, mi-NZ, ug-CN .mui) carry language ids
+         the validator rejects. They are Microsoft's files and install fine. -->
+    <SuppressIces>ICE03</SuppressIces>
+  </PropertyGroup>
+
+  <!-- Pinned to 4.0.5 to match BorisCodeStatus: v7 requires accepting the Open Source Maintenance
+       Fee EULA. v4 has no <Files> element (v5+), so the publish output is harvested with Heat. -->
+  <ItemGroup>
+    <PackageReference Include="WixToolset.Heat" Version="4.0.5" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <HarvestDirectory Include="$(StageDir)">
+      <ComponentGroupName>ApplicationFiles</ComponentGroupName>
+      <DirectoryRefId>INSTALLFOLDER</DirectoryRefId>
+      <SuppressCom>true</SuppressCom>
+      <SuppressRegistry>true</SuppressRegistry>
+      <SuppressRootDirectory>true</SuppressRootDirectory>
+    </HarvestDirectory>
+    <BindInputPaths Include="$(StageDir)" />
+  </ItemGroup>
+
+  <Target Name="PublishPayload" BeforeTargets="BeforeBuild">
+    <RemoveDir Directories="$(StageDir)" />
+    <Exec Command="dotnet publish &quot;$(MSBuildProjectDirectory)\..\BorisPeople\BorisPeople.csproj&quot; -c $(Configuration) -r win-x64 --self-contained -p:Platform=x64 -p:Version=$(Version) -o &quot;$(StageDir.TrimEnd('\'))&quot; --nologo" />
+  </Target>
+</Project>

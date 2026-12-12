@@ -1,0 +1,823 @@
+using System.Collections.Concurrent;
+using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.WindowsRuntime;
+using BorisPeople.Models;
+using BorisPeople.Services;
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Data;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.ApplicationModel.DataTransfer;
+using Windows.Storage.Streams;
+using WinRT.Interop;
+
+namespace BorisPeople;
+
+public sealed partial class MainWindow : Window
+{
+    private static readonly NLog.Logger Log = NLog.LogManager.GetCurrentClassLogger();
+    private const string AllDepartmentsOption = "All departments";
+    private const string CopyGlyph = "", CopiedGlyph = "";
+
+    private GraphService? _graphService;
+    private List<DirectoryUser> _allUsers = [];
+    private List<DirectoryUser> _filteredUsers = [];
+    private readonly CollectionViewSource _usersView = new() { IsSourceGrouped = true };
+    private readonly Dictionary<string, DirectoryUser> _usersById = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, BitmapImage?> _photoCache = new(StringComparer.OrdinalIgnoreCase);
+
+    private string _statusFilter = "Active";
+    private string _department = AllDepartmentsOption;
+    private bool _promptedForConfig;
+    private bool _isCompact;
+    private bool _compactBeforeMaximize;
+    private bool _exiting;
+    private TrayIcon? _trayIcon;
+    private bool _showPhotos = true;
+    private bool _isLoading;
+    private DateTime? _lastRefresh;
+    private DispatcherQueueTimer? _refreshTimer;
+    private CancellationTokenSource? _selectionCts;
+
+    /// <summary>The selected person, bound by both the large and the compact layout.</summary>
+    public PersonDetail Detail { get; } = new();
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        RestoreFilters();
+        ApplyTheme(SettingsDialog.SavedTheme);
+        _showPhotos = ConfigurationService.GetUserSetting(SettingNames.ShowPhotos) != bool.FalseString;
+        SetCompact(ConfigurationService.GetUserSetting(SettingNames.DefaultView) == "Compact");
+
+        Activated += MainWindow_Activated;
+        AppWindow.Changed += AppWindow_Changed;
+        AppWindow.Closing += AppWindow_Closing;
+        AppWindow.SetIcon(App.IconPath);
+        Closed += (_, _) => _trayIcon?.Dispose();
+
+        // Ctrl+Q quits even when the X only minimises.
+        var quit = new Microsoft.UI.Xaml.Input.KeyboardAccelerator { Key = Windows.System.VirtualKey.Q, Modifiers = Windows.System.VirtualKeyModifiers.Control };
+        quit.Invoked += (_, args) => { args.Handled = true; ExitApp(); };
+        ((UIElement)Content).KeyboardAccelerators.Add(quit);
+    }
+
+    private async void MainWindow_Activated(object sender, WindowActivatedEventArgs args)
+    {
+        Activated -= MainWindow_Activated;
+        await InitializeAndLoadDirectoryAsync();
+    }
+
+    // ---------------------------------------------------------------- Loading
+
+    private async Task InitializeAndLoadDirectoryAsync()
+    {
+        StatusInfoBar.IsOpen = false;
+        var config = ConfigurationService.Load();
+        Log.Info("Configuration source: {Source}", config.Source);
+
+        if (!config.IsConfigured)
+        {
+            _graphService = null;
+            ConfigureAutoRefresh();
+            MainWorkspaceGrid.Visibility = Visibility.Collapsed;
+            NotConfiguredPanel.Visibility = Visibility.Visible;
+
+            // Offer setup once per launch; the panel's Open Settings button covers later attempts.
+            if (!_promptedForConfig)
+            {
+                _promptedForConfig = true;
+                var prompt = new ContentDialog
+                {
+                    XamlRoot = Content.XamlRoot,
+                    RequestedTheme = ((FrameworkElement)Content).RequestedTheme,
+                    Title = "Set up Boris People",
+                    Content = "The Tenant ID and Client ID aren't set yet. Do you want to enter them now?",
+                    PrimaryButtonText = "Set up now",
+                    CloseButtonText = "Not now",
+                    DefaultButton = ContentDialogButton.Primary
+                };
+
+                if (await prompt.ShowAsync() == ContentDialogResult.Primary)
+                {
+                    await ShowSettingsDialogAsync();
+                }
+            }
+
+            return;
+        }
+
+        NotConfiguredPanel.Visibility = Visibility.Collapsed;
+        MainWorkspaceGrid.Visibility = Visibility.Visible;
+
+        var hwnd = WindowNative.GetWindowHandle(this);
+        _graphService = new GraphService(new AuthService(config.TenantId, config.ClientId, () => hwnd));
+
+        await LoadUsersAsync();
+        ConfigureAutoRefresh();
+    }
+
+    private async Task LoadUsersAsync()
+    {
+        if (_graphService is null || _isLoading)
+        {
+            return;
+        }
+
+        try
+        {
+            _isLoading = true;
+            UsersLoadingRing.IsActive = true;
+            RefreshButton.IsEnabled = false;
+            StatusInfoBar.IsOpen = false;
+
+            _allUsers = await _graphService.GetAllUsersAsync();
+            _usersById.Clear();
+            foreach (var user in _allUsers.Where(u => !string.IsNullOrWhiteSpace(u.Id)))
+            {
+                _usersById[user.Id] = user;
+            }
+
+            // Fresh objects from Graph: carry over photos already downloaded.
+            foreach (var user in _allUsers)
+            {
+                if (_showPhotos && _photoCache.TryGetValue(user.Id, out var photo))
+                {
+                    user.Photo = photo;
+                }
+            }
+
+            _lastRefresh = DateTime.Now;
+            Log.Info("Loaded {Count} users", _allUsers.Count);
+            PopulateDepartmentFilter();
+
+            var selectedId = Detail.User?.Id;
+            ApplyFilter();
+
+            // Keep the same person selected across a refresh.
+            if (selectedId is not null && _usersById.TryGetValue(selectedId, out var reselect) && _filteredUsers.Contains(reselect))
+            {
+                UsersListView.SelectedItem = reselect;
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Failed to load Entra ID users");
+            ShowError("Failed to load Entra ID users", ex.Message);
+        }
+        finally
+        {
+            _isLoading = false;
+            UsersLoadingRing.IsActive = false;
+            RefreshButton.IsEnabled = true;
+        }
+    }
+
+    private void ConfigureAutoRefresh()
+    {
+        var minutes = int.TryParse(ConfigurationService.GetUserSetting(SettingNames.AutoRefreshMinutes), out var m) ? m : 60;
+
+        _refreshTimer?.Stop();
+        if (_graphService is null || minutes <= 0)
+        {
+            return;
+        }
+
+        _refreshTimer ??= CreateRefreshTimer();
+        _refreshTimer.Interval = TimeSpan.FromMinutes(minutes);
+        _refreshTimer.Start();
+    }
+
+    private DispatcherQueueTimer CreateRefreshTimer()
+    {
+        var timer = DispatcherQueue.CreateTimer();
+        timer.Tick += async (_, _) =>
+        {
+            Log.Info("Auto-refresh");
+            await LoadUsersAsync();
+        };
+        return timer;
+    }
+
+    // ---------------------------------------------------------------- Filters
+
+    private void PopulateDepartmentFilter()
+    {
+        var departments = _allUsers
+            .Select(u => u.Department)
+            .Where(d => !string.IsNullOrWhiteSpace(d))
+            .Select(d => d!.Trim())
+            .Distinct(StringComparer.CurrentCultureIgnoreCase)
+            .OrderBy(d => d, StringComparer.CurrentCultureIgnoreCase)
+            .Prepend(AllDepartmentsOption)
+            .ToList();
+
+        var saved = ConfigurationService.GetUserSetting(SettingNames.DepartmentFilter);
+        _department = departments.FirstOrDefault(d => string.Equals(d, saved, StringComparison.CurrentCultureIgnoreCase))
+                      ?? AllDepartmentsOption;
+
+        DepartmentFlyout.Items.Clear();
+        foreach (var department in departments)
+        {
+            var item = new RadioMenuFlyoutItem
+            {
+                Text = department,
+                GroupName = "Department",
+                IsChecked = department == _department
+            };
+            item.Click += (_, _) =>
+            {
+                ConfigurationService.SetUserSetting(SettingNames.DepartmentFilter, department);
+                SetDepartment(department);
+            };
+            DepartmentFlyout.Items.Add(item);
+        }
+
+        DepartmentFilterText.Text = _department;
+    }
+
+    /// <summary>The departments in the current directory, for the Settings dialog.</summary>
+    private List<string> Departments => DepartmentFlyout.Items.OfType<RadioMenuFlyoutItem>().Select(i => i.Text).ToList();
+
+    private void SetDepartment(string department)
+    {
+        _department = department;
+        DepartmentFilterText.Text = department;
+        foreach (var item in DepartmentFlyout.Items.OfType<RadioMenuFlyoutItem>())
+        {
+            item.IsChecked = item.Text == department;
+        }
+        ApplyFilter();
+    }
+
+    private void ApplyFilter()
+    {
+        var query = SearchBox.Text?.Trim() ?? string.Empty;
+        IEnumerable<DirectoryUser> filtered = _allUsers.Where(MatchesStatusFilter);
+
+        if (_department != AllDepartmentsOption)
+        {
+            filtered = filtered.Where(u => string.Equals(u.Department?.Trim(), _department, StringComparison.CurrentCultureIgnoreCase));
+        }
+
+        if (!string.IsNullOrWhiteSpace(query))
+        {
+            filtered = filtered.Where(u =>
+                (u.DisplayName?.Contains(query, StringComparison.CurrentCultureIgnoreCase) ?? false) ||
+                (u.Mail?.Contains(query, StringComparison.CurrentCultureIgnoreCase) ?? false) ||
+                (u.JobTitle?.Contains(query, StringComparison.CurrentCultureIgnoreCase) ?? false) ||
+                (u.Department?.Contains(query, StringComparison.CurrentCultureIgnoreCase) ?? false) ||
+                (u.OfficeLocation?.Contains(query, StringComparison.CurrentCultureIgnoreCase) ?? false));
+        }
+
+        // _allUsers is sorted by name, so grouping in order gives A, B, C... groups.
+        _filteredUsers = filtered.ToList();
+        _usersView.Source = _filteredUsers.GroupBy(u => u.GroupKey).Select(g => new UserGroup(g.Key, g)).ToList();
+        UsersListView.ItemsSource = _usersView.View;
+
+        UserCountBadge.Text = _filteredUsers.Count == _allUsers.Count
+            ? $"{_allUsers.Count}"
+            : $"{_filteredUsers.Count} of {_allUsers.Count}";
+    }
+
+    // accountEnabled is null only if Graph omitted it; treat that as active rather than hide the user.
+    private bool MatchesStatusFilter(DirectoryUser user) =>
+        !(HideGuestsFilterItem.IsChecked && user.IsGuest) &&
+        !(LicensedOnlyFilterItem.IsChecked && !user.IsLicensed) &&
+        _statusFilter switch
+        {
+            "Active" => user.AccountEnabled != false,
+            "Disabled" => user.AccountEnabled == false,
+            _ => true
+        };
+
+    // Large: "Active · No guests · Licensed". Compact: "3 filters". The tooltip always spells it out.
+    private void UpdateStatusFilterText()
+    {
+        var parts = new List<string> { _statusFilter == "All" ? "All users" : _statusFilter };
+        if (HideGuestsFilterItem.IsChecked) parts.Add("No guests");
+        if (LicensedOnlyFilterItem.IsChecked) parts.Add("Licensed");
+
+        var count = (_statusFilter == "All" ? 0 : 1) + (HideGuestsFilterItem.IsChecked ? 1 : 0) + (LicensedOnlyFilterItem.IsChecked ? 1 : 0);
+        StatusFilterText.Text = !_isCompact ? string.Join(" · ", parts)
+            : count == 0 ? "No filters"
+            : count == 1 ? "1 filter" : $"{count} filters";
+        ToolTipService.SetToolTip(StatusFilterButton, $"Showing: {string.Join(", ", parts)}");
+    }
+
+    private void StatusFilter_Click(object sender, RoutedEventArgs e)
+    {
+        _statusFilter = (string)((RadioMenuFlyoutItem)sender).Tag;
+        ConfigurationService.SetUserSetting(SettingNames.StatusFilter, _statusFilter);
+        UpdateStatusFilterText();
+        ApplyFilter();
+    }
+
+    private void ToggleFilter_Click(object sender, RoutedEventArgs e)
+    {
+        ConfigurationService.SetUserSetting(SettingNames.HideGuests, HideGuestsFilterItem.IsChecked.ToString());
+        ConfigurationService.SetUserSetting(SettingNames.LicensedOnly, LicensedOnlyFilterItem.IsChecked.ToString());
+        UpdateStatusFilterText();
+        ApplyFilter();
+    }
+
+    /// <summary>Applies the saved filter choices (at start-up and after Settings is saved).</summary>
+    private void RestoreFilters()
+    {
+        var item = ConfigurationService.GetUserSetting(SettingNames.StatusFilter) switch
+        {
+            "Disabled" => DisabledUsersFilterItem,
+            "All" => AllUsersFilterItem,
+            _ => ActiveUsersFilterItem
+        };
+        item.IsChecked = true;
+        _statusFilter = (string)item.Tag;
+        HideGuestsFilterItem.IsChecked = ConfigurationService.GetUserSetting(SettingNames.HideGuests) == bool.TrueString;
+        LicensedOnlyFilterItem.IsChecked = ConfigurationService.GetUserSetting(SettingNames.LicensedOnly) == bool.TrueString;
+        UpdateStatusFilterText();
+    }
+
+    private void SearchBox_TextChanged(object sender, TextChangedEventArgs e) => ApplyFilter();
+
+    // ---------------------------------------------------------------- Header
+
+    private async void RefreshButton_Click(object sender, RoutedEventArgs e) => await InitializeAndLoadDirectoryAsync();
+
+    private async void SettingsButton_Click(object sender, RoutedEventArgs e) => await ShowSettingsDialogAsync();
+
+    // ---------------------------------------------------------------- Closing
+
+    /// <summary>The window's X minimises to the taskbar (default), hides to the tray, or quits.</summary>
+    private void AppWindow_Closing(AppWindow sender, AppWindowClosingEventArgs args)
+    {
+        if (_exiting)
+        {
+            return;
+        }
+
+        switch (ConfigurationService.GetUserSetting(SettingNames.CloseAction))
+        {
+            case "Exit":
+                return;
+
+            case "Tray":
+                args.Cancel = true;
+                _trayIcon ??= new TrayIcon(WindowNative.GetWindowHandle(this), RestoreFromTray, ExitApp);
+                _trayIcon.Show();
+                AppWindow.Hide();
+                break;
+
+            default:
+                args.Cancel = true;
+                (AppWindow.Presenter as OverlappedPresenter)?.Minimize();
+                break;
+        }
+    }
+
+    private void RestoreFromTray()
+    {
+        _trayIcon?.Hide();
+        AppWindow.Show();
+        Activate();
+    }
+
+    private void ExitApp()
+    {
+        _exiting = true;
+        Close();
+    }
+
+    private void ViewToggleButton_Click(object sender, RoutedEventArgs e)
+    {
+        _compactBeforeMaximize = false;
+        SetCompact(!_isCompact);
+    }
+
+    // Maximising the compact window switches to the large view; restoring it goes back to compact.
+    private void AppWindow_Changed(AppWindow sender, AppWindowChangedEventArgs args)
+    {
+        if (!args.DidSizeChange && !args.DidPresenterChange)
+        {
+            return;
+        }
+
+        var maximized = sender.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Maximized };
+        if (maximized && _isCompact)
+        {
+            _compactBeforeMaximize = true;
+            SetCompact(false);
+        }
+        else if (!maximized && _compactBeforeMaximize)
+        {
+            _compactBeforeMaximize = false;
+            SetCompact(true);
+        }
+    }
+
+    /// <summary>
+    /// Compact is a 420px window with just the list; picking someone swaps the list for their card.
+    /// Large is the three-column layout.
+    /// </summary>
+    private void SetCompact(bool compact)
+    {
+        _isCompact = compact;
+
+        ListColumn.Width = compact ? new GridLength(1, GridUnitType.Star) : new GridLength(320);
+        DetailColumn.Width = compact ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+        OrgColumn.Width = compact ? new GridLength(0) : new GridLength(330);
+        DetailCard.Visibility = OrgCard.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        MainWorkspaceGrid.ColumnSpacing = compact ? 0 : 12;
+        MainWorkspaceGrid.Padding = compact ? new Thickness(12, 0, 12, 12) : new Thickness(16, 0, 16, 16);
+
+        RefreshLabel.Visibility = ViewToggleLabel.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        ViewToggleIcon.Glyph = compact ? "" : "";
+        var toggleText = compact ? "Expand to full view" : "Switch to compact view";
+        ToolTipService.SetToolTip(ViewToggleButton, toggleText);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ViewToggleButton, toggleText);
+        SearchBox.PlaceholderText = compact ? "Search people" : "Search name, title or email";
+
+        ShowCompactDetail(false);
+        UpdateStatusFilterText();
+        if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Maximized } maximized)
+        {
+            if (compact)
+            {
+                maximized.Restore(); // compact is a fixed narrow window, not a maximised one
+                ResizeWindow(420, 860);
+            }
+        }
+        else
+        {
+            ResizeWindow(compact ? 420 : 1380, 860);
+        }
+    }
+
+    private void ShowCompactDetail(bool show)
+    {
+        var detail = show && _isCompact;
+        CompactDetailCard.Visibility = detail ? Visibility.Visible : Visibility.Collapsed;
+        ListCard.Visibility = detail ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void BackToList_Click(object sender, RoutedEventArgs e) => ShowCompactDetail(false);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(nint hwnd);
+
+    // AppWindow sizes are physical pixels; scale the design's sizes by the monitor's DPI.
+    private void ResizeWindow(int width, int height)
+    {
+        var scale = GetDpiForWindow(WindowNative.GetWindowHandle(this)) / 96.0;
+        AppWindow.Resize(new Windows.Graphics.SizeInt32((int)(width * scale), (int)(height * scale)));
+    }
+
+    // ---------------------------------------------------------------- Settings and theme
+
+    private async Task ShowSettingsDialogAsync()
+    {
+        var status = _graphService is null ? null
+            : new ConnectionStatus(_graphService.AccountDomain, _allUsers.Count, _lastRefresh);
+
+        var settings = new SettingsDialog(ConfigurationService.Load(), status, Departments, ApplyTheme);
+        settings.RootGrid.RequestedTheme = ((FrameworkElement)Content).RequestedTheme;
+        settings.AppWindow.TitleBar.PreferredTheme = AppWindow.TitleBar.PreferredTheme;
+        if (!await settings.ShowAsync(this))
+        {
+            return;
+        }
+
+        // Directory and appearance choices saved by the dialog.
+        RestoreFilters();
+        var showPhotos = ConfigurationService.GetUserSetting(SettingNames.ShowPhotos) != bool.FalseString;
+        if (showPhotos != _showPhotos)
+        {
+            SetPhotosEnabled(showPhotos);
+        }
+
+        if (settings.ConnectionChanged)
+        {
+            await InitializeAndLoadDirectoryAsync();
+        }
+        else
+        {
+            if (_allUsers.Count > 0)
+            {
+                PopulateDepartmentFilter();
+                ApplyFilter();
+            }
+            ConfigureAutoRefresh();
+        }
+    }
+
+    private void ApplyTheme(ElementTheme theme)
+    {
+        ((FrameworkElement)Content).RequestedTheme = theme;
+        AppWindow.TitleBar.PreferredTheme = theme switch
+        {
+            ElementTheme.Light => Microsoft.UI.Windowing.TitleBarTheme.Light,
+            ElementTheme.Dark => Microsoft.UI.Windowing.TitleBarTheme.Dark,
+            _ => Microsoft.UI.Windowing.TitleBarTheme.UseDefaultAppMode
+        };
+    }
+
+    private void SetPhotosEnabled(bool enabled)
+    {
+        _showPhotos = enabled;
+        if (!enabled)
+        {
+            // Avatars fall back to initials as soon as Photo is cleared.
+            foreach (var user in _allUsers.Concat(Detail.Chain.Select(c => c.User)).Concat(Detail.Reports))
+            {
+                user.Photo = null;
+            }
+            _photoCache.Clear();
+        }
+        else if (Detail.User is not null)
+        {
+            _ = DisplaySelectedUserAsync(Detail.User);
+        }
+    }
+
+    // ---------------------------------------------------------------- Selected person
+
+    private async void UsersListView_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (UsersListView.SelectedItem is DirectoryUser user)
+        {
+            await DisplaySelectedUserAsync(user);
+        }
+    }
+
+    // ItemClick (not SelectionChanged) so tapping the already-selected person in compact still opens them.
+    private void UsersListView_ItemClick(object sender, ItemClickEventArgs e) => ShowCompactDetail(true);
+
+    private async Task DisplaySelectedUserAsync(DirectoryUser user)
+    {
+        if (_graphService is null)
+        {
+            return;
+        }
+
+        _selectionCts?.Cancel();
+        _selectionCts?.Dispose();
+        _selectionCts = new CancellationTokenSource();
+        var token = _selectionCts.Token;
+
+        Detail.User = user;
+        Detail.Fields =
+        [
+            new ContactField { Label = "Email", Value = user.Mail, IsLink = true, LinkUri = user.HasMail ? new Uri($"mailto:{user.Mail}") : null },
+            new ContactField { Label = "Mobile", Value = user.MobilePhone },
+            new ContactField { Label = "Business phone", Value = user.BusinessPhones?.FirstOrDefault(p => !string.IsNullOrWhiteSpace(p)) },
+            new ContactField { Label = "Office", Value = user.OfficeLocation }
+        ];
+        Detail.Chain = [new OrgChainItem { User = user, RoleLabel = "Selected", IsCurrentSelection = true }];
+        Detail.Manager = null;
+        Detail.Reports = [];
+        Detail.IsLoadingRelationships = true;
+
+        try
+        {
+            // Photo: GET /users/{id}/photo/$value
+            // Management chain: GET /users/{id}?$expand=manager($levels=max) (its last entry is the direct manager)
+            // Direct reports: GET /users/{id}/directReports
+            var photoTask = LoadUserPhotoAsync(user, token);
+            var chainTask = _graphService.GetManagementChainAsync(user.Id, token);
+            var reportsTask = _graphService.GetDirectReportsAsync(user.Id, token);
+            await Task.WhenAll(photoTask, chainTask, reportsTask);
+            if (token.IsCancellationRequested)
+            {
+                return;
+            }
+
+            var managers = (await chainTask).Select(ResolveCanonicalUser).ToList();
+            var chain = managers
+                .Select((manager, i) => new OrgChainItem
+                {
+                    User = manager,
+                    RoleLabel = i == managers.Count - 1 ? "Direct manager" : "Manager",
+                    ShowConnectorBelow = true
+                })
+                .Append(new OrgChainItem { User = user, RoleLabel = "Selected", IsCurrentSelection = true })
+                .ToList();
+            var reports = (await reportsTask).Select(ResolveCanonicalUser).ToList();
+
+            Detail.Chain = chain;
+            Detail.Manager = managers.LastOrDefault();
+            Detail.Reports = reports;
+
+            foreach (var related in managers.Concat(reports).DistinctBy(u => u.Id))
+            {
+                _ = LoadUserPhotoAsync(related, token);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Selection changed before completion
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Failed to load details for user {UserId}", user.Id);
+            ShowError($"Failed to load details for {user.DisplayNameOrFallback}", ex.Message);
+        }
+        finally
+        {
+            if (!token.IsCancellationRequested)
+            {
+                Detail.IsLoadingRelationships = false;
+            }
+        }
+    }
+
+    private DirectoryUser ResolveCanonicalUser(DirectoryUser user) =>
+        !string.IsNullOrWhiteSpace(user.Id) && _usersById.TryGetValue(user.Id, out var existing) ? existing : user;
+
+    private async Task LoadUserPhotoAsync(DirectoryUser user, CancellationToken cancellationToken)
+    {
+        if (!_showPhotos || _graphService is null || string.IsNullOrWhiteSpace(user.Id))
+        {
+            return;
+        }
+
+        if (_photoCache.TryGetValue(user.Id, out var cachedPhoto))
+        {
+            user.Photo = cachedPhoto;
+            return;
+        }
+
+        var bytes = await _graphService.GetUserPhotoBytesAsync(user.Id, cancellationToken);
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+
+        if (bytes is null || bytes.Length == 0)
+        {
+            _photoCache[user.Id] = null;
+            return;
+        }
+
+        var bitmap = new BitmapImage();
+        using var stream = new InMemoryRandomAccessStream();
+        await stream.WriteAsync(bytes.AsBuffer());
+        stream.Seek(0);
+        await bitmap.SetSourceAsync(stream);
+
+        _photoCache[user.Id] = bitmap;
+        user.Photo = bitmap;
+    }
+
+    private void ChainItem_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is OrgChainItem item)
+        {
+            NavigateToUser(item.User);
+        }
+    }
+
+    private void ManagerButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (Detail.Manager is not null)
+        {
+            NavigateToUser(Detail.Manager);
+        }
+    }
+
+    private void DirectReports_ItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is DirectoryUser report)
+        {
+            NavigateToUser(report);
+        }
+    }
+
+    private void NavigateToUser(DirectoryUser target)
+    {
+        var canonical = ResolveCanonicalUser(target);
+
+        // Someone outside the current list needs the filters widened to be selectable.
+        // Not saved: it's a one-off jump, not the user's chosen filter.
+        if (!_filteredUsers.Contains(canonical))
+        {
+            SearchBox.Text = string.Empty;
+            if (_department != AllDepartmentsOption)
+            {
+                SetDepartment(AllDepartmentsOption);
+            }
+
+            if (!MatchesStatusFilter(canonical))
+            {
+                AllUsersFilterItem.IsChecked = true;
+                _statusFilter = "All";
+                HideGuestsFilterItem.IsChecked = false;
+                LicensedOnlyFilterItem.IsChecked = false;
+                UpdateStatusFilterText();
+            }
+
+            ApplyFilter();
+        }
+
+        if (_filteredUsers.Contains(canonical))
+        {
+            UsersListView.SelectedItem = canonical;
+            UsersListView.ScrollIntoView(canonical);
+        }
+        else
+        {
+            // Not in the directory list at all (e.g. outside the loaded users): show them anyway.
+            _ = DisplaySelectedUserAsync(canonical);
+        }
+    }
+
+    // ---------------------------------------------------------------- Actions
+
+    private async void EmailButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (Detail.User?.HasMail == true)
+        {
+            await Windows.System.Launcher.LaunchUriAsync(new Uri($"mailto:{Detail.User.Mail}"));
+        }
+    }
+
+    private async void CallButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (Detail.User?.CallNumber is { } number)
+        {
+            // tel: opens the default calling app (Teams, Phone Link, ...).
+            await Windows.System.Launcher.LaunchUriAsync(new Uri($"tel:{new string(number.Where(c => char.IsDigit(c) || c == '+').ToArray())}"));
+        }
+    }
+
+    private async void TeamsButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (Detail.User?.ChatAddress is { } address)
+        {
+            await Windows.System.Launcher.LaunchUriAsync(new Uri($"https://teams.microsoft.com/l/chat/0/0?users={Uri.EscapeDataString(address)}"));
+        }
+    }
+
+    private async void CopyEmailButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (Detail.User?.HasMail == true)
+        {
+            await CopyWithFeedbackAsync((Button)sender, Detail.User.Mail!);
+        }
+    }
+
+    private async void CopyField_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string value } button && !string.IsNullOrWhiteSpace(value))
+        {
+            await CopyWithFeedbackAsync(button, value);
+        }
+    }
+
+    /// <summary>Copies the text and swaps the button's icon for a tick for a moment.</summary>
+    private static async Task CopyWithFeedbackAsync(Button button, string text)
+    {
+        var package = new DataPackage();
+        package.SetText(text);
+        Clipboard.SetContent(package);
+
+        var icon = button.Content as FontIcon ?? (button.Content as Panel)?.Children.OfType<FontIcon>().FirstOrDefault();
+        if (icon is null)
+        {
+            return;
+        }
+
+        icon.Glyph = CopiedGlyph;
+        await Task.Delay(1500);
+        icon.Glyph = CopyGlyph;
+    }
+
+    // Copy buttons on contact fields appear on hover or keyboard focus.
+    private void Field_PointerEntered(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e) => SetCopyButtonOpacity(sender, 1);
+
+    private void Field_PointerExited(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e) => SetCopyButtonOpacity(sender, 0);
+
+    private static void SetCopyButtonOpacity(object field, double opacity)
+    {
+        var button = (field as Panel)?.Children.OfType<Button>().FirstOrDefault();
+        if (button is not null && (opacity > 0 || button.FocusState != FocusState.Keyboard))
+        {
+            button.Opacity = opacity;
+        }
+    }
+
+    private void CopyField_GotFocus(object sender, RoutedEventArgs e) => ((Button)sender).Opacity = 1;
+
+    private void CopyField_LostFocus(object sender, RoutedEventArgs e) => ((Button)sender).Opacity = 0;
+
+    private void ShowError(string title, string message)
+    {
+        StatusInfoBar.Title = title;
+        StatusInfoBar.Message = message;
+        StatusInfoBar.Severity = InfoBarSeverity.Error;
+        StatusInfoBar.IsOpen = true;
+    }
+}
+
+/// <summary>What the Settings dialog shows about the live connection.</summary>
+public sealed record ConnectionStatus(string? Domain, int UserCount, DateTime? LastRefresh);
