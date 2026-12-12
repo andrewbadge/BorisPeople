@@ -165,10 +165,11 @@ jobs:
           # appsettings.json holds a developer's own tenant and client IDs; it must never ship.
           if ($files | Where-Object { $_ -like '*appsettings.json' }) { throw "appsettings.json is in the MSI" }
 
-          # Per-machine on purpose: it writes the IDs and the sign-in Run entry to HKLM.
-          if (-not ($properties | Where-Object { $_ -eq 'ALLUSERS|1' })) { throw "ALLUSERS is not 1 - the package is no longer per-machine" }
+          # Per-user on purpose: if ALLUSERS is ever set, the package starts demanding administrator
+          # rights and anyone without them can no longer install it.
+          if ($properties | Where-Object { $_ -like 'ALLUSERS|*' }) { throw "ALLUSERS is set - the package would require administrator rights" }
 
-          Write-Host "MSI verified: version $actual, $($files.Count) files, per-machine scope"
+          Write-Host "MSI verified: version $actual, $($files.Count) files, per-user scope"
 
       # Named after the version so downloads stay distinguishable once saved.
       - name: Name the MSI for the release
@@ -217,7 +218,7 @@ jobs:
           $notes = @(
             '## Install',
             '',
-            "Run $msi. It installs for all users of the PC, so it needs administrator rights, and it",
+            "Run $msi. It installs for you only, with no administrator rights needed, and it",
             'includes everything the app needs (no .NET or Windows App SDK install). Windows 10 or 11, x64.',
             '',
             'Your organisation needs an Entra ID app registration first: see docs/entra-registration.md.',
@@ -228,8 +229,8 @@ jobs:
             'Without them, each user enters the IDs in Settings the first time the app opens. Add',
             'AUTOSTART=0 to install without starting at sign-in. See docs/install.md for the details.',
             '',
-            '**Upgrading:** install over the top. Quit the running app first with Ctrl+Q, since closing',
-            'the window only minimises it.'
+            '**Upgrading:** install over the top (from 1.0.0, which installed per machine, uninstall it first).',
+            'Quit the running app first with Ctrl+Q, since closing the window only minimises it.'
           )
           Set-Content -Path release-notes.md -Value $notes -Encoding utf8
 

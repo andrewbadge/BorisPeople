@@ -42,7 +42,13 @@ public sealed partial class SettingsDialog : Window
         TenantIdBox.IsEnabled = ClientIdBox.IsEnabled = !_managed; // PasswordBox has no read-only mode
         ConnectionNoteText.Text = _managed
             ? $"Set by your administrator ({ConfigurationService.ManagedSource})."
-            : "Saved for your Windows account only.";
+            : "Your IT admins will have to provide these details. They're saved for your Windows account only.";
+        // The SDK stamps "1.1.0+<commit>" from Directory.Build.props; the commit suffix is noise here.
+        var version = typeof(App).Assembly
+            .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+            .OfType<System.Reflection.AssemblyInformationalVersionAttribute>()
+            .FirstOrDefault()?.InformationalVersion ?? string.Empty;
+        VersionText.Text = $"Version {version.Split('+')[0]}";
         if (status is null)
         {
             ShowStatus(false, "Not connected", config.IsConfigured ? "Couldn't sign in yet" : "Enter the IDs from your app registration");
@@ -154,6 +160,7 @@ public sealed partial class SettingsDialog : Window
         ConnectionPanel.Visibility = section == "Connection" ? Visibility.Visible : Visibility.Collapsed;
         DirectoryPanel.Visibility = section == "Directory" ? Visibility.Visible : Visibility.Collapsed;
         AppearancePanel.Visibility = section == "Appearance" ? Visibility.Visible : Visibility.Collapsed;
+        AboutPanel.Visibility = section == "About" ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void CancelButton_Click(object sender, RoutedEventArgs e) => Close();

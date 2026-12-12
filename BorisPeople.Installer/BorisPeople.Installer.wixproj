@@ -8,7 +8,10 @@
     <StageDir>$(MSBuildProjectDirectory)\obj\stage\</StageDir>
     <!-- ICE03: some Windows App SDK resource files (gd-gb, mi-NZ, ug-CN .mui) carry language ids
          the validator rejects. They are Microsoft's files and install fine. -->
-    <SuppressIces>ICE03</SuppressIces>
+    <!-- ICE38/43/57/64/91: per-user components that write files under the user profile are meant to
+         have HKCU key paths; with ~500 harvested files that is noise for a deliberately per-user
+         package (BorisCodeStatus suppresses the same set). -->
+    <SuppressIces>ICE03;ICE38;ICE43;ICE57;ICE64;ICE91</SuppressIces>
   </PropertyGroup>
 
   <!-- Pinned to 4.0.5 to match BorisCodeStatus: v7 requires accepting the Open Source Maintenance

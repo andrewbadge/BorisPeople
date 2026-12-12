@@ -81,11 +81,12 @@ jobs:
           # appsettings.json holds a developer's own tenant and client IDs; it must never ship.
           if ($files | Where-Object { $_ -like '*appsettings.json' }) { throw "appsettings.json is in the MSI" }
 
-          # Per-machine on purpose: it writes the IDs and the sign-in Run entry to HKLM.
+          # Per-user on purpose: if ALLUSERS is ever set, the package starts demanding administrator
+          # rights and anyone without them can no longer install it.
           $properties = Invoke-MsiQuery "SELECT ``Property``, ``Value`` FROM ``Property``" 2
-          if (-not ($properties | Where-Object { $_ -eq 'ALLUSERS|1' })) { throw "ALLUSERS is not 1 - the package is no longer per-machine" }
+          if ($properties | Where-Object { $_ -like 'ALLUSERS|*' }) { throw "ALLUSERS is set - the package would require administrator rights" }
 
-          Write-Host "MSI verified: $($files.Count) files, per-machine scope"
+          Write-Host "MSI verified: $($files.Count) files, per-user scope"
 
       # PR builds keep their MSI so a change can be installed and tried before it is merged (the
       # run's Summary page, under Artifacts). Only for PRs, and only for a week: builds of main and

@@ -8,8 +8,8 @@ that has both:
 
 | Order | Where | Set by | In Settings |
 |---|---|---|---|
-| 1 | `HKLM\SOFTWARE\BorisPeople` (`TenantId`, `ClientId`) | The installer (`TENANTID`/`CLIENTID`), Intune, Group Policy | Greyed out: set by your administrator |
-| 2 | `HKCU\Software\BorisPeople` (`TenantId`, `ClientId`) | The user, in **Settings > Connection** | Editable |
+| 1 | `HKLM\SOFTWARE\BorisPeople` (`TenantId`, `ClientId`) | IT, with an Intune registry setting or Group Policy | Greyed out: set by your administrator |
+| 2 | `HKCU\Software\BorisPeople` (`TenantId`, `ClientId`) | The installer (`TENANTID`/`CLIENTID`), or the user in **Settings > Connection** | Editable |
 | 3 | `appsettings.json` next to the exe | Developers running from source ([Building](building.md)) | Editable (saving writes to 2) |
 
 If none has them, the app offers to open Settings when it starts. In Settings the IDs are masked

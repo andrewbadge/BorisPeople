@@ -69,6 +69,15 @@
                     </StackPanel>
                 </StackPanel>
             </ListViewItem>
+            <ListViewItem Tag="About" AutomationProperties.Name="About" Padding="12,8">
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <FontIcon Glyph="&#xE946;" FontSize="16" />
+                    <StackPanel>
+                        <TextBlock Text="About" />
+                        <TextBlock TextWrapping="Wrap" Text="Version and source" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                </StackPanel>
+            </ListViewItem>
         </ListView>
 
         <Border Grid.Column="1" CornerRadius="8" Background="{ThemeResource LayerFillColorDefaultBrush}"
@@ -123,7 +132,7 @@
                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                             <TextBlock Grid.Column="1" FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}">
                                 <Run x:Name="ConnectionNoteText" />
-                                <Hyperlink NavigateUri="https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade">Open Entra admin center</Hyperlink>
+                                <Hyperlink NavigateUri="https://github.com/andrewbadge/BorisPeople/blob/main/docs/entra-registration.md">Setup guide</Hyperlink>
                             </TextBlock>
                         </Grid>
                         <TextBlock x:Name="ErrorText" TextWrapping="Wrap" Visibility="Collapsed"
@@ -244,6 +253,34 @@
                                     <ComboBoxItem Content="Close the app" Tag="Exit" />
                                 </ComboBox>
                             </Grid>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- About: name, version (from Directory.Build.props via the assembly) and links -->
+                    <StackPanel x:Name="AboutPanel" Spacing="8" Visibility="Collapsed">
+                        <Border Style="{StaticResource SettingCard}">
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Glyph="&#xE716;" FontSize="32" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="Boris People" FontWeight="SemiBold" FontSize="16" />
+                                    <TextBlock x:Name="VersionText" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" IsTextSelectionEnabled="True" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                        <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="0,4,0,0"
+                                   Text="A people directory for Microsoft 365: find anyone in your organisation, see how to reach them, and who they work with." />
+
+                        <TextBlock Text="Links" Style="{StaticResource SectionHeading}" />
+                        <Border Style="{StaticResource SettingCard}">
+                            <StackPanel Spacing="8">
+                                <HyperlinkButton Content="Source code on GitHub" Padding="0" NavigateUri="https://github.com/andrewbadge/BorisPeople" />
+                                <HyperlinkButton Content="Releases and what's new" Padding="0" NavigateUri="https://github.com/andrewbadge/BorisPeople/releases" />
+                                <HyperlinkButton Content="Report a problem" Padding="0" NavigateUri="https://github.com/andrewbadge/BorisPeople/issues" />
+                            </StackPanel>
                         </Border>
                     </StackPanel>
                 </Grid>

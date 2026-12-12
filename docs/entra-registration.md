@@ -47,7 +47,7 @@ The app needs the tenant ID and client ID from step 1.
 
 | Where it runs | How to set the IDs |
 |---|---|
-| Installed (MSI) | `msiexec /i BorisPeople.msi TENANTID=<tenant-id> CLIENTID=<client-id> /qn` writes them to `HKLM\SOFTWARE\BorisPeople`. |
+| Installed (MSI) | `msiexec /i BorisPeople.msi TENANTID=<tenant-id> CLIENTID=<client-id> /qn` writes them to `HKCU\Software\BorisPeople` for the user installing it. To lock them for everyone, push them to `HKLM\SOFTWARE\BorisPeople` with Intune or Group Policy. |
 | Intune | Line-of-business app with `TENANTID=<tenant-id> CLIENTID=<client-id> /qn` as the command-line arguments, or a Win32 app with the full `msiexec` command. |
 | Per user, from the app | Open **Settings** (gear button), enter both IDs and save. They are stored in `HKCU\Software\BorisPeople` and used when HKLM has no values. The app offers this on launch if nothing is configured. |
 | From source | Copy `BorisPeople/appsettings.example.json` to `BorisPeople/appsettings.json` and fill in `TenantId` and `ClientId`. The file is git-ignored. |
@@ -61,7 +61,7 @@ Start the app on an Entra-joined device. It should sign in without a prompt and 
 
 | Symptom | Likely cause |
 |---|---|
-| "Application Not Configured" screen | No IDs in `HKLM\SOFTWARE\BorisPeople`, the Settings dialog or `appsettings.json`. Use **Open Settings** to enter them. |
+| "Application Not Configured" screen | No IDs in `HKLM\SOFTWARE\BorisPeople`, `HKCU\Software\BorisPeople` (the installer or the Settings dialog) or `appsettings.json`. Use **Open Settings** to enter them. |
 | `AADSTS50011` (redirect URI mismatch) | The broker redirect URI is missing, or it contains a different client ID. |
 | `AADSTS65001` (consent required), or a consent prompt users can't approve | Admin consent for `User.Read.All` has not been granted. |
 | `AADSTS700016` (application not found) | Wrong client ID, or the registration is in a different tenant from the tenant ID. |
