@@ -24,6 +24,9 @@ public partial class App : Application
         InitializeComponent();
     }
 
+    /// <summary>Started with --demo: shows a made-up organisation instead of the real directory.</summary>
+    public static bool IsDemo { get; } = Environment.GetCommandLineArgs().Contains("--demo", StringComparer.OrdinalIgnoreCase);
+
     /// <summary>The app icon (title bar, taskbar, tray); also the exe's own icon.</summary>
     public static string IconPath { get; } = Path.Combine(AppContext.BaseDirectory, "Assets", "BorisPeople.ico");
 

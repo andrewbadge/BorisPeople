@@ -52,7 +52,8 @@ The app needs the tenant ID and client ID from step 1.
 | Per user, from the app | Open **Settings** (gear button), enter both IDs and save. They are stored in `HKCU\Software\BorisPeople` and used when HKLM has no values. The app offers this on launch if nothing is configured. |
 | From source | Copy `BorisPeople/appsettings.example.json` to `BorisPeople/appsettings.json` and fill in `TenantId` and `ClientId`. The file is git-ignored. |
 
-On upgrade, the installer keeps the existing registry values if no IDs are passed.
+On upgrade, the installer keeps the existing registry values if no IDs are passed. More in
+[Install](install.md) and [Configuration](configuration.md).
 
 ## 5. Check it works
 

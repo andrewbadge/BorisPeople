@@ -140,6 +140,9 @@ public sealed class DirectoryUser : INotifyPropertyChanged
     [JsonIgnore]
     public bool HasChatAddress => !string.IsNullOrWhiteSpace(ChatAddress);
 
+    /// <summary>The name, which list rows use as their accessible name (screen readers, UI Automation).</summary>
+    public override string ToString() => DisplayNameOrFallback;
+
     [JsonIgnore]
     public string Subtitle
     {

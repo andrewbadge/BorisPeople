@@ -5,7 +5,29 @@ using BorisPeople.Models;
 
 namespace BorisPeople.Services;
 
-public sealed class GraphService
+/// <summary>
+/// Where the people come from: Microsoft Graph normally, or <see cref="DemoDirectory"/> when the
+/// app is started with --demo (screenshots, demos) so no real directory data is shown.
+/// </summary>
+public interface IDirectoryService
+{
+    /// <summary>Every user in the directory, sorted by name.</summary>
+    Task<List<DirectoryUser>> GetAllUsersAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>The user's managers, top of the organisation first, direct manager last.</summary>
+    Task<List<DirectoryUser>> GetManagementChainAsync(string userId, CancellationToken cancellationToken = default);
+
+    /// <summary>The people who report directly to the user, sorted by name.</summary>
+    Task<List<DirectoryUser>> GetDirectReportsAsync(string userId, CancellationToken cancellationToken = default);
+
+    /// <summary>The user's profile photo, or null if they have none.</summary>
+    Task<byte[]?> GetUserPhotoBytesAsync(string userId, CancellationToken cancellationToken = default);
+
+    /// <summary>Domain shown as "Connected to …" in Settings.</summary>
+    string? AccountDomain { get; }
+}
+
+public sealed class GraphService : IDirectoryService
 {
     private const string BaseUrl = "https://graph.microsoft.com/v1.0";
     private const string UserSelectFields = "id,accountEnabled,userType,assignedLicenses,displayName,mail,userPrincipalName,jobTitle,department,businessPhones,mobilePhone,officeLocation";
