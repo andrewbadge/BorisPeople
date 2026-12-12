@@ -27,10 +27,33 @@ dotnet build BorisPeople.Installer/BorisPeople.Installer.wixproj -c Release -p:P
 It is written to `BorisPeople.Installer\bin\x64\Release\BorisPeople.msi`. Building
 `BorisPeople.slnx` builds both, the app first.
 
-The version comes from `<Version>` in `Directory.Build.props`, and is stamped on both the app and
-the MSI. Raise it for each release so the MSI upgrades the previous one.
-
 WiX is pinned to 4.0.5: later versions require accepting the Open Source Maintenance Fee EULA.
+
+## Versions and releases
+
+The version is `<Version>` in `Directory.Build.props`: one `major.minor.patch` value, stamped on
+the exe and the MSI, and used as the release tag (`v1.2.0`).
+
+**Every PR that changes the app raises it.** Raise the minor number for a new feature
+(`1.2.0` → `1.3.0`) and the patch number for a fix (`1.2.0` → `1.2.1`). The **Build** workflow's
+*Version raised* check fails a PR that changes `BorisPeople/` or `BorisPeople.Installer/` without a
+higher version than `main`; changes to docs and workflows don't need one. A higher version is also
+what lets the MSI upgrade a copy that is already installed.
+
+### GitHub Actions
+
+| Workflow | When | What it does |
+|---|---|---|
+| **Build** (`build.yml`) | Every push to `main` and PR into `main` | Builds the app and the MSI and checks the MSI (exe, icon, no `appsettings.json`, per-machine). On PRs it also checks the version was raised, and keeps the MSI for 7 days: download it from the run's **Summary** page, under **Artifacts**, to try the change before merging |
+| **Release** (`release.yml`) | By hand: **Actions → Release → Run workflow** | Reads the version, refuses one that is already tagged or not higher than the last release, builds and checks the MSI, and publishes a GitHub Release `v<version>` with `BorisPeople-<version>.msi` attached and the merged PRs listed |
+
+To release: merge the PRs, then run **Release**. Tick **prerelease** for a test build, or **force**
+to publish a version that isn't higher than the last one (the MSI then won't upgrade older copies).
+
+**Dependabot** (`.github/dependabot.yml`) opens weekly PRs for NuGet package and GitHub Actions
+updates (MSAL and the Windows App SDK grouped; WiX left pinned). The Build workflow checks each one;
+nothing merges automatically. Dependabot can't raise the version, so its PRs skip the version check:
+if a release would only carry dependency updates, raise the patch number first.
 
 ## Run from Visual Studio
 

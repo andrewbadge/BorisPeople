@@ -1,0 +1,33 @@
+# Weekly dependency update PRs. Updates arrive as pull requests, so build.yml builds and checks each
+# one before anything reaches main; nothing is merged automatically.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      # MSAL and its Windows broker plug-in are released together and must stay on one version.
+      msal:
+        patterns:
+          - Microsoft.Identity.Client*
+      # The Windows App SDK and the SDK build tools it is built with move together.
+      windows-app-sdk:
+        patterns:
+          - Microsoft.WindowsAppSDK
+          - Microsoft.Windows.SDK.BuildTools
+    ignore:
+      # WiX is pinned to 4.0.5 deliberately: v7 requires accepting the Open Source Maintenance Fee
+      # EULA, a licensing decision rather than a technical one. The MSBuild SDK (in the .wixproj's
+      # Sdk attribute) and the Heat package must also stay on the same version, which a package-only
+      # bump would break. Upgrade them by hand, together, if ever.
+      - dependency-name: WixToolset.*
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns:
+          - "*"

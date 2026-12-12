@@ -4,6 +4,8 @@
 
 **A fast Windows people directory for Microsoft 365: find anyone in your organisation, see how to reach them, and who they work with.**
 
+[![Release](https://img.shields.io/github/v/release/andrewbadge/BorisPeople?label=release)](https://github.com/andrewbadge/BorisPeople/releases/latest)
+[![Build](https://img.shields.io/github/actions/workflow/status/andrewbadge/BorisPeople/build.yml?branch=main&label=build)](https://github.com/andrewbadge/BorisPeople/actions/workflows/build.yml)
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078D4)
 ![.NET](https://img.shields.io/badge/.NET-10-512BD4)
 ![WinUI](https://img.shields.io/badge/WinUI-3-0F6CBD)
@@ -73,7 +75,7 @@ the installer includes everything the app needs.
 1. **Register the app in Entra ID** (an administrator, once per organisation). It needs one
    delegated permission, `User.Read.All`, and no secret. See
    [Registering the app in Entra ID](docs/entra-registration.md).
-2. **Install `BorisPeople.msi`.** IT can push it with the IDs built in, so users never see a setup
+2. **Install the MSI.** IT can push it with the IDs built in, so users never see a setup
    step:
    ```cmd
    msiexec /i BorisPeople.msi TENANTID=<tenant-id> CLIENTID=<client-id> /qn
@@ -83,7 +85,7 @@ the installer includes everything the app needs.
 3. **Open Boris People** from the Start menu. It signs in with your Windows account and loads the
    directory. From then on it starts when you sign in.
 
-Download `BorisPeople.msi` from the
+Download `BorisPeople-<version>.msi` from the
 [latest release](https://github.com/andrewbadge/BorisPeople/releases/latest), or build it yourself
 with [Building from source](docs/building.md).
 
