@@ -52,6 +52,6 @@ default). Opening a person loads their reporting line, direct reports and photos
 | `Services/DemoDirectory.cs` | The made-up organisation for `--demo` ([Building](building.md#demo-mode)) |
 | `Services/ConfigurationService.cs` | The IDs and per-user settings |
 | `MainWindow.xaml(.cs)` | The large and compact views, filters, actions, closing behaviour |
-| `SettingsDialog.xaml(.cs)` | The Settings window |
+| `SettingsDialog.xaml(.cs)` | The Settings window: Connection, Directory, Appearance and About |
 | `Avatar.cs` | Coloured initials, replaced by the photo when it loads |
 | `TrayIcon.cs` | The system tray icon (Win32 `Shell_NotifyIcon`) |

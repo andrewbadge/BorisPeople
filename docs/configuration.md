@@ -12,8 +12,9 @@ that has both:
 | 2 | `HKCU\Software\BorisPeople` (`TenantId`, `ClientId`) | The installer (`TENANTID`/`CLIENTID`), or the user in **Settings > Connection** | Editable |
 | 3 | `appsettings.json` next to the exe | Developers running from source ([Building](building.md)) | Editable (saving writes to 2) |
 
-If none has them, the app offers to open Settings when it starts. In Settings the IDs are masked
-and can't be copied out.
+If none has them, the app offers to open Settings when it starts. **Settings > Connection** says
+your IT admins will have to provide the IDs, and links to [the setup guide](entra-registration.md).
+The IDs are masked and can't be copied out.
 
 ## Per-user settings
 
@@ -60,3 +61,12 @@ The app logs to `%LOCALAPPDATA%\BorisPeople\logs\BorisPeople-<date>.log`, one fi
 14 days. It records start-up, the configuration source, how many users loaded, and errors with
 their details. To log more, change `minlevel` in `nlog.config` next to the exe (for example to
 `Debug`).
+
+## Settings sections
+
+| Section | What it holds |
+|---|---|
+| **Connection** | Connection status and **Test connection**, the tenant and client IDs, and a link to the setup guide |
+| **Directory** | The filters the app opens with, the department, shared mailboxes, auto-refresh |
+| **Appearance** | Theme, default view, profile photos, what closing the window does |
+| **About** | The installed version, and links to the source code, releases and issue tracker |

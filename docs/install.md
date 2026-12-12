@@ -8,6 +8,10 @@ Before installing, an administrator registers the app in Entra ID once for the o
 [Registering the app in Entra ID](entra-registration.md). That gives you the two IDs the app needs:
 the **Directory (tenant) ID** and the **Application (client) ID**.
 
+Download `BorisPeople-<version>.msi` from the
+[latest release](https://github.com/andrewbadge/BorisPeople/releases/latest). The commands below call
+it `BorisPeople.msi`: use the name of the file you downloaded.
+
 ## What the installer does
 
 | What | Where |
@@ -33,7 +37,8 @@ the app reads that first, and greys the fields out. See [Configuration](configur
 | `AUTOSTART` | `1` | `0` to install without starting at sign-in |
 
 The IDs are only written when both are given. Without them, each user is asked for them the first
-time the app opens, and they are saved for that user only. See [Configuration](configuration.md).
+time the app opens (**Settings > Connection**, which links to the setup guide), and they are saved for
+that user only. See [Configuration](configuration.md).
 
 ## Silent install
 

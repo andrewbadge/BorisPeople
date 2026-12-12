@@ -53,11 +53,12 @@ calls or starts a Teams chat.
 <td colspan="2" valign="top"><img src="docs/images/large-dark.png" alt="The large view in the dark theme"><br><b>Light, dark or your Windows setting.</b> Every value has a copy button on hover.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/images/settings-connection.png" alt="Settings, Connection section: Connected to contoso.com, 34 users synced, and the masked tenant and client IDs" width="400"><br><b>Connection.</b> Shows whether it's connected, with a connection test. The tenant and client IDs are masked.</td>
+<td width="50%" valign="top"><img src="docs/images/settings-connection.png" alt="Settings, Connection section: Connected to contoso.com, 34 users synced, and the masked tenant and client IDs" width="400"><br><b>Connection.</b> Shows whether it's connected, with a connection test. The tenant and client IDs, which your IT admins provide, are masked, with a link to the setup guide.</td>
 <td width="50%" valign="top"><img src="docs/images/settings-directory.png" alt="Settings, Directory section: default user filter, department, show shared mailboxes, and auto-refresh" width="400"><br><b>Directory.</b> Who appears when the app opens, and how often it refreshes.</td>
 </tr>
 <tr>
-<td colspan="2" valign="top"><img src="docs/images/settings-appearance.png" alt="Settings, Appearance section: theme cards, default view, profile photos, and what closing the window does" width="400"><br><b>Appearance.</b> Theme, the view it opens in, profile photos or initials, and what closing the window does: minimise to the taskbar, hide in the system tray, or quit. <kbd>Ctrl</kbd>+<kbd>Q</kbd> always quits.</td>
+<td width="50%" valign="top"><img src="docs/images/settings-appearance.png" alt="Settings, Appearance section: theme cards, default view, profile photos, and what closing the window does" width="400"><br><b>Appearance.</b> Theme, the view it opens in, profile photos or initials, and what closing the window does: minimise to the taskbar, hide in the system tray, or quit. <kbd>Ctrl</kbd>+<kbd>Q</kbd> always quits.</td>
+<td width="50%" valign="top"><img src="docs/images/settings-about.png" alt="Settings, About section: Boris People version 1.1.0, and links to the source code, releases and issue tracker" width="400"><br><b>About.</b> The installed version, with links to the source code, releases and the issue tracker.</td>
 </tr>
 </table>
 
@@ -95,9 +96,9 @@ with [Building from source](docs/building.md).
 |---|---|
 | [Install](docs/install.md) | The MSI, silent install and Intune, installer options, upgrades and uninstalling |
 | [Registering the app in Entra ID](docs/entra-registration.md) | The app registration, its one permission, and where the IDs go |
-| [Configuration](docs/configuration.md) | Where settings come from, what is saved per user, closing behaviour, logging |
+| [Configuration](docs/configuration.md) | Where the IDs come from, what is saved per user, the Settings sections, closing behaviour, logging |
 | [How it works](docs/how-it-works.md) | Sign-in, the Microsoft Graph calls, and what the app stores |
-| [Building from source](docs/building.md) | Prerequisites, building the app and the MSI, running from Visual Studio, demo mode |
+| [Building from source](docs/building.md) | Prerequisites, building the app and the MSI, versions and releases, the GitHub Actions workflows, running from Visual Studio, demo mode |
 
 ## Repository layout
 
@@ -106,5 +107,6 @@ with [Building from source](docs/building.md).
 | [`BorisPeople/`](BorisPeople) | The WinUI 3 app (.NET 10) |
 | [`BorisPeople.Installer/`](BorisPeople.Installer) | The WiX 4 MSI installer |
 | [`docs/`](docs) | Everything linked above, and the screenshots |
+| [`.github/`](.github) | The Build and Release workflows, and Dependabot |
 | `BorisPeople.slnx` | The Visual Studio solution |
 | `Directory.Build.props` | Shared build settings and the version stamped on the app and the MSI |
