@@ -181,7 +181,7 @@
                     <StackPanel x:Name="AppearancePanel" Spacing="8" Visibility="Collapsed">
                         <TextBlock Text="Theme" Style="{StaticResource SectionHeading}" />
                         <VariableSizedWrapGrid x:Name="ThemeCards" Orientation="Horizontal">
-                            <RadioButton GroupName="Theme" Tag="System" Checked="Theme_Checked" Margin="0,0,12,8">
+                            <RadioButton GroupName="Theme" Tag="System" AutomationProperties.Name="System theme" Checked="Theme_Checked" Margin="0,0,12,8">
                                 <StackPanel Spacing="6">
                                     <Grid Width="120" Height="72" CornerRadius="6" BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
                                         <Grid.ColumnDefinitions>
@@ -194,13 +194,13 @@
                                     <TextBlock Text="System" />
                                 </StackPanel>
                             </RadioButton>
-                            <RadioButton GroupName="Theme" Tag="Light" Checked="Theme_Checked" Margin="0,0,12,8">
+                            <RadioButton GroupName="Theme" Tag="Light" AutomationProperties.Name="Light theme" Checked="Theme_Checked" Margin="0,0,12,8">
                                 <StackPanel Spacing="6">
                                     <Border Width="120" Height="72" CornerRadius="6" BorderThickness="1" Background="#FFFFFF" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" />
                                     <TextBlock Text="Light" />
                                 </StackPanel>
                             </RadioButton>
-                            <RadioButton GroupName="Theme" Tag="Dark" Checked="Theme_Checked" Margin="0,0,12,8">
+                            <RadioButton GroupName="Theme" Tag="Dark" AutomationProperties.Name="Dark theme" Checked="Theme_Checked" Margin="0,0,12,8">
                                 <StackPanel Spacing="6">
                                     <Border Width="120" Height="72" CornerRadius="6" BorderThickness="1" Background="#202020" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" />
                                     <TextBlock Text="Dark" />

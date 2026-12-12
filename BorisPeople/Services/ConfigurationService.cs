@@ -110,6 +110,8 @@ public static class ConfigurationService
     /// <summary>Saves the IDs entered in the Settings dialog for the current user.</summary>
     public static void SaveUserConfig(string tenantId, string clientId)
     {
+        if (App.IsDemo) return;
+
         using var key = Registry.CurrentUser.CreateSubKey(UserSettingsKeyPath);
         key.SetValue("TenantId", tenantId.Trim());
         key.SetValue("ClientId", clientId.Trim());
@@ -133,6 +135,8 @@ public static class ConfigurationService
 
     public static void SetUserSetting(string name, string value)
     {
+        if (App.IsDemo) return; // a demo session never changes the real user's preferences
+
         try
         {
             using var key = Registry.CurrentUser.CreateSubKey(UserSettingsKeyPath);

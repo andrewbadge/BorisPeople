@@ -1,0 +1,62 @@
+# Configuration
+
+## The tenant and client IDs
+
+The app needs the **Directory (tenant) ID** and **Application (client) ID** of your Entra app
+registration ([how to create it](entra-registration.md)). It reads them from the first of these
+that has both:
+
+| Order | Where | Set by | In Settings |
+|---|---|---|---|
+| 1 | `HKLM\SOFTWARE\BorisPeople` (`TenantId`, `ClientId`) | The installer (`TENANTID`/`CLIENTID`), Intune, Group Policy | Greyed out: set by your administrator |
+| 2 | `HKCU\Software\BorisPeople` (`TenantId`, `ClientId`) | The user, in **Settings > Connection** | Editable |
+| 3 | `appsettings.json` next to the exe | Developers running from source ([Building](building.md)) | Editable (saving writes to 2) |
+
+If none has them, the app offers to open Settings when it starts. In Settings the IDs are masked
+and can't be copied out.
+
+## Per-user settings
+
+Everything a user chooses is saved in `HKCU\Software\BorisPeople`:
+
+| Value | Set from | Values |
+|---|---|---|
+| `StatusFilter` | Filter pill, Settings > Directory | `Active` (default), `Disabled`, `All` |
+| `HideGuests` | Filter pill, Settings > Directory | `True` / `False` |
+| `LicensedOnly` | Filter pill, Settings > Directory ("Show shared mailboxes" off) | `True` / `False` |
+| `DepartmentFilter` | Department pill, Settings > Directory | A department, or `All departments` |
+| `AutoRefreshMinutes` | Settings > Directory | `60` (default), `15`, `0` (on launch only) |
+| `Theme` | Settings > Appearance | `System` (default), `Light`, `Dark` |
+| `DefaultView` | Settings > Appearance | `Large` (default), `Compact` |
+| `ShowPhotos` | Settings > Appearance | `True` (default) / `False` |
+| `CloseAction` | Settings > Appearance | `Taskbar` (default), `Tray`, `Exit` |
+
+### Filters
+
+- **Active / Disabled / All** use the account's `accountEnabled`.
+- **Hide guests** hides `userType` Guest (people invited from other organisations).
+- **Licensed only** hides accounts with no licence: shared, room and equipment mailboxes, and
+  service accounts. Microsoft Graph has no "shared mailbox" flag, so this is the closest test.
+
+### Closing the window
+
+| `CloseAction` | The window's close button |
+|---|---|
+| `Taskbar` | Minimises to the taskbar |
+| `Tray` | Hides the window and shows an icon in the system tray: click it to reopen, right-click for **Open** or **Exit** |
+| `Exit` | Quits |
+
+<kbd>Ctrl</kbd>+<kbd>Q</kbd> always quits.
+
+### Large and compact
+
+**Compact** is a 420-pixel-wide window with just the list; picking someone shows their card in its
+place. Maximising the compact window switches to the large view, and restoring it goes back.
+`DefaultView` is the view the app opens in.
+
+## Logging
+
+The app logs to `%LOCALAPPDATA%\BorisPeople\logs\BorisPeople-<date>.log`, one file a day, kept for
+14 days. It records start-up, the configuration source, how many users loaded, and errors with
+their details. To log more, change `minlevel` in `nlog.config` next to the exe (for example to
+`Debug`).

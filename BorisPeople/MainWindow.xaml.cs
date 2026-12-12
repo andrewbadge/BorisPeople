@@ -21,7 +21,7 @@ public sealed partial class MainWindow : Window
     private const string AllDepartmentsOption = "All departments";
     private const string CopyGlyph = "", CopiedGlyph = "";
 
-    private GraphService? _graphService;
+    private IDirectoryService? _graphService; // Graph, or the demo organisation with --demo
     private List<DirectoryUser> _allUsers = [];
     private List<DirectoryUser> _filteredUsers = [];
     private readonly CollectionViewSource _usersView = new() { IsSourceGrouped = true };
@@ -75,6 +75,18 @@ public sealed partial class MainWindow : Window
     private async Task InitializeAndLoadDirectoryAsync()
     {
         StatusInfoBar.IsOpen = false;
+
+        // --demo: a made-up organisation, no sign-in, nothing read from the real directory.
+        if (App.IsDemo)
+        {
+            Log.Info("Demo mode: showing the sample organisation");
+            NotConfiguredPanel.Visibility = Visibility.Collapsed;
+            MainWorkspaceGrid.Visibility = Visibility.Visible;
+            _graphService ??= new DemoDirectory();
+            await LoadUsersAsync();
+            return;
+        }
+
         var config = ConfigurationService.Load();
         Log.Info("Configuration source: {Source}", config.Source);
 
@@ -437,6 +449,9 @@ public sealed partial class MainWindow : Window
         ToolTipService.SetToolTip(ViewToggleButton, toggleText);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ViewToggleButton, toggleText);
         SearchBox.PlaceholderText = compact ? "Search people" : "Search name, title or email";
+        Grid.SetRow(DepartmentFilterButton, compact ? 0 : 1);
+        Grid.SetColumn(DepartmentFilterButton, compact ? 1 : 0);
+        Grid.SetColumnSpan(DepartmentFilterButton, compact ? 1 : 2);
 
         ShowCompactDetail(false);
         UpdateStatusFilterText();

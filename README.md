@@ -1,84 +1,107 @@
+<div align="center">
+
 # Boris People
 
-Windows desktop app (WinUI 3 / .NET 10) that shows Entra ID users, their contact details, and reporting relationships using Microsoft Graph.
+**A fast Windows people directory for Microsoft 365: find anyone in your organisation, see how to reach them, and who they work with.**
 
-## Features
+![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078D4)
+![.NET](https://img.shields.io/badge/.NET-10-512BD4)
+![WinUI](https://img.shields.io/badge/WinUI-3-0F6CBD)
+![Microsoft Graph](https://img.shields.io/badge/Microsoft%20Graph-v1.0-F25022)
 
-- **Single Sign-On via Windows Broker (WAM)**: Uses `Microsoft.Identity.Client` and `Microsoft.Identity.Client.Broker` (`PublicClientApplication.OperatingSystemAccount`) with interactive fallback.
-- **3-Column Split View + Org Tree**:
-  - **Left pane**: Searchable, department-filterable directory of Entra ID users (`GET /users`).
-  - **Center pane**: Full contact card (`displayName`, `mail`, `jobTitle`, `department`, `businessPhones`, `mobilePhone`, `officeLocation`), profile photo (`GET /users/{id}/photo/$value`), and clickable immediate manager (`GET /users/{id}/manager`).
-  - **Right pane**: Full upward management chain (`GET /users/{id}?$expand=manager($levels=max)&$count=true` with `ConsistencyLevel: eventual`) and one-level direct reports (`GET /users/{id}/directReports`). Click any person in the chain or direct reports to navigate to them.
-- **Configuration** (first found wins):
-  - `HKLM\SOFTWARE\BorisPeople` (`TenantId` and `ClientId`), set by the MSI / Intune. Shown read-only in Settings.
-  - `HKCU\Software\BorisPeople`, set from the in-app **Settings** dialog (gear button). The app offers to open it on launch if nothing is configured.
-  - `appsettings.json` (git-ignored) for local development.
-  - Filter choices (status, department, hide guests, licensed only) are remembered per user in `HKCU\Software\BorisPeople`.
-- **Logging** with NLog to `%LOCALAPPDATA%\BorisPeople\logs\BorisPeople-<date>.log` (14 days kept). Change the level in `nlog.config` next to the exe.
-- **Starts at sign-in** once installed (`HKLM\...\CurrentVersion\Run`). Install with `AUTOSTART=0` to leave it out; users can also turn it off in Settings > Apps > Startup.
+[Features](#features) ·
+[Quick start](#quick-start) ·
+[Install](docs/install.md) ·
+[App registration](docs/entra-registration.md) ·
+[Configuration](docs/configuration.md) ·
+[How it works](docs/how-it-works.md) ·
+[Build from source](docs/building.md)
 
-## Project Structure
+</div>
 
-- `BorisPeople.slnx` – Visual Studio solution (`x64`)
-- `Directory.Build.props` – shared build settings and the version stamped on the app and MSI
-- `BorisPeople/` – WinUI 3 (.NET 10) Windows desktop application
-  - `Services/ConfigurationService.cs` – Reads the IDs from HKLM, then HKCU (Settings dialog), then `appsettings.json`; stores per-user preferences
-  - `Services/AuthService.cs` – MSAL + Windows Broker authentication
-  - `Services/GraphService.cs` – Microsoft Graph REST calls for users, photos, manager, management chain, and direct reports
-  - `MainWindow.xaml` / `MainWindow.xaml.cs` – 3-column split view UI
-- `BorisPeople.Installer/` – WiX 4.0.5 MSI installer project (`Package.wxs`)
+---
 
-## App registration
+Boris People reads your organisation's Entra ID (Azure AD) directory through Microsoft Graph and
+shows everyone in one window: search by name, title or email, filter by department, and open a
+person to see their contact details, who they report to, and who reports to them. One click emails,
+calls or starts a Teams chat.
 
-Each organisation creates its own: a single-tenant public client with the broker redirect URI and delegated `User.Read.All` with admin consent. No client secret or certificate is needed. Step-by-step guide: [docs/entra-registration.md](docs/entra-registration.md).
+- **Signs in with your Windows account.** No extra password: it uses the account you are already
+  signed in to Windows with.
+- **Large or compact.** A three-column view for a big screen, or a narrow window that sits beside
+  your work.
+- **Sensible filters, remembered.** Hide disabled accounts, guests and shared mailboxes by default;
+  your choices are kept between sessions.
+- **Stays out of the way.** Starts at sign-in, and closing it minimises it (or hides it in the
+  system tray, if you prefer).
 
-## Graph calls
+### Features
 
-| Need | Call |
+<!-- Screenshots use the built-in demo organisation (--demo), so no real people are shown.
+     An HTML table rather than Markdown so the two columns keep their own image widths. -->
+<table>
+<tr>
+<td colspan="2" valign="top"><img src="docs/images/large-light.png" alt="The large view: a letter-grouped people list on the left, Ethan Brooks's contact card in the middle with Email, Call, Chat in Teams and Copy email buttons, and his reporting line and direct reports on the right"><br><b>Large view.</b> The people list, a contact card, and the organisation: the full reporting line up to the top, and direct reports. Click anyone in it to open them.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/images/compact-list.png" alt="The compact view: a narrow window with a search box, a 3 filters pill, a department pill and the people list" width="300"><br><b>Compact view.</b> A narrow window with just the list. Maximise it and it opens out into the large view.</td>
+<td width="50%" valign="top"><img src="docs/images/compact-person.png" alt="The compact view showing Ethan Brooks: contact details, Reports to Liam Carter, and three direct reports" width="300"><br><b>A person, compact.</b> Pick someone and their card takes the list's place, with icon buttons to email, call, chat or copy their address.</td>
+</tr>
+<tr>
+<td colspan="2" valign="top"><img src="docs/images/large-dark.png" alt="The large view in the dark theme"><br><b>Light, dark or your Windows setting.</b> Every value has a copy button on hover.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/images/settings-connection.png" alt="Settings, Connection section: Connected to contoso.com, 34 users synced, and the masked tenant and client IDs" width="400"><br><b>Connection.</b> Shows whether it's connected, with a connection test. The tenant and client IDs are masked.</td>
+<td width="50%" valign="top"><img src="docs/images/settings-directory.png" alt="Settings, Directory section: default user filter, department, show shared mailboxes, and auto-refresh" width="400"><br><b>Directory.</b> Who appears when the app opens, and how often it refreshes.</td>
+</tr>
+<tr>
+<td colspan="2" valign="top"><img src="docs/images/settings-appearance.png" alt="Settings, Appearance section: theme cards, default view, profile photos, and what closing the window does" width="400"><br><b>Appearance.</b> Theme, the view it opens in, profile photos or initials, and what closing the window does: minimise to the taskbar, hide in the system tray, or quit. <kbd>Ctrl</kbd>+<kbd>Q</kbd> always quits.</td>
+</tr>
+</table>
+
+### Why Boris?
+
+Boris is a spoodle, the dog of the author, [Andrew Badge](https://github.com/andrewbadge), and the
+namesake of the Boris family of small Windows tools, alongside
+[BorisCodeStatus](https://github.com/andrewbadge/BorisCodeStatus).
+
+## Quick start
+
+**Requirements:** Windows 10 or 11 (x64), and a Microsoft 365 / Entra ID organisation. Nothing else:
+the installer includes everything the app needs.
+
+1. **Register the app in Entra ID** (an administrator, once per organisation). It needs one
+   delegated permission, `User.Read.All`, and no secret. See
+   [Registering the app in Entra ID](docs/entra-registration.md).
+2. **Install `BorisPeople.msi`.** IT can push it with the IDs built in, so users never see a setup
+   step:
+   ```cmd
+   msiexec /i BorisPeople.msi TENANTID=<tenant-id> CLIENTID=<client-id> /qn
+   ```
+   Or run it yourself (it installs for all users, so it needs administrator rights) and enter the
+   IDs when the app asks. See [Install](docs/install.md) for Intune and the other options.
+3. **Open Boris People** from the Start menu. It signs in with your Windows account and loads the
+   directory. From then on it starts when you sign in.
+
+There is no published release yet: build `BorisPeople.msi` with
+[Building from source](docs/building.md), or get it from your IT team.
+
+## Documentation
+
+| Page | What it covers |
 |---|---|
-| All users (paged) | `GET /users` |
-| Contact details | `$select=displayName,mail,jobTitle,department,businessPhones,mobilePhone,officeLocation` |
-| Manager | `GET /users/{id}/manager` |
-| Management chain | `GET /users/{id}?$expand=manager($levels=max)&$count=true` with header `ConsistencyLevel: eventual` |
-| Direct reports (one level) | `GET /users/{id}/directReports` |
-| Photo | `GET /users/{id}/photo/$value` |
+| [Install](docs/install.md) | The MSI, silent install and Intune, installer options, upgrades and uninstalling |
+| [Registering the app in Entra ID](docs/entra-registration.md) | The app registration, its one permission, and where the IDs go |
+| [Configuration](docs/configuration.md) | Where settings come from, what is saved per user, closing behaviour, logging |
+| [How it works](docs/how-it-works.md) | Sign-in, the Microsoft Graph calls, and what the app stores |
+| [Building from source](docs/building.md) | Prerequisites, building the app and the MSI, running from Visual Studio, demo mode |
 
-## Configuration
+## Repository layout
 
-Installed copies read `HKLM\SOFTWARE\BorisPeople`; otherwise users can enter the IDs in the app's **Settings** dialog (saved to `HKCU\Software\BorisPeople`). Developers running from source can copy `BorisPeople/appsettings.example.json` to `BorisPeople/appsettings.json` (which is excluded via `.gitignore`):
-
-```json
-{
-  "AzureAd": {
-    "TenantId": "<your-tenant-id>",
-    "ClientId": "<your-client-id>"
-  }
-}
-```
-
-## Building on Windows
-
-Prerequisites:
-- .NET 10 SDK and Visual Studio 2026 with the **Windows application development** workload and the **MSVC Build Tools for x64/x86** component.
-
-Build the application:
-
-```powershell
-dotnet build BorisPeople/BorisPeople.csproj -c Release -p:Platform=x64
-```
-
-Build the MSI installer (`BorisPeople.msi`):
-
-```powershell
-dotnet build BorisPeople.Installer/BorisPeople.Installer.wixproj -c Release -p:Platform=x64
-```
-
-## Silent install & Intune
-
-Install silently and populate `HKLM\SOFTWARE\BorisPeople`:
-
-```cmd
-msiexec /i BorisPeople.msi TENANTID=<guid> CLIENTID=<guid> /qn
-```
-
-For Microsoft Intune, deploy as a line-of-business app with `TENANTID=<guid> CLIENTID=<guid> /qn` (add `AUTOSTART=0` to not start the app at sign-in) as command-line arguments, or wrap as a Win32 app using the full `msiexec` command. Existing `TenantId` and `ClientId` values in the registry are preserved automatically on upgrade if no parameters are passed.
+| Path | What it holds |
+|---|---|
+| [`BorisPeople/`](BorisPeople) | The WinUI 3 app (.NET 10) |
+| [`BorisPeople.Installer/`](BorisPeople.Installer) | The WiX 4 MSI installer |
+| [`docs/`](docs) | Everything linked above, and the screenshots |
+| `BorisPeople.slnx` | The Visual Studio solution |
+| `Directory.Build.props` | Shared build settings and the version stamped on the app and the MSI |
