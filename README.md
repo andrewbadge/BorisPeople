@@ -80,7 +80,7 @@ the installer includes everything the app needs.
    ```cmd
    msiexec /i BorisPeople.msi TENANTID=<tenant-id> CLIENTID=<client-id> /qn
    ```
-   Or run it yourself (it installs for all users, so it needs administrator rights) and enter the
+   Or run it yourself (no administrator rights needed: it installs for you only) and enter the
    IDs when the app asks. See [Install](docs/install.md) for Intune and the other options.
 3. **Open Boris People** from the Start menu. It signs in with your Windows account and loads the
    directory. From then on it starts when you sign in.

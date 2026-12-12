@@ -44,7 +44,7 @@ what lets the MSI upgrade a copy that is already installed.
 
 | Workflow | When | What it does |
 |---|---|---|
-| **Build** (`build.yml`) | Every push to `main` and PR into `main` | Builds the app and the MSI and checks the MSI (exe, icon, no `appsettings.json`, per-machine). On PRs it also checks the version was raised, and keeps the MSI for 7 days: download it from the run's **Summary** page, under **Artifacts**, to try the change before merging |
+| **Build** (`build.yml`) | Every push to `main` and PR into `main` | Builds the app and the MSI and checks the MSI (exe, icon, no `appsettings.json`, per-user). On PRs it also checks the version was raised, and keeps the MSI for 7 days: download it from the run's **Summary** page, under **Artifacts**, to try the change before merging |
 | **Release** (`release.yml`) | By hand: **Actions → Release → Run workflow** | Reads the version, refuses one that is already tagged or not higher than the last release, builds and checks the MSI, and publishes a GitHub Release `v<version>` with `BorisPeople-<version>.msi` attached and the merged PRs listed |
 
 To release: merge the PRs, then run **Release**. Tick **prerelease** for a test build, or **force**

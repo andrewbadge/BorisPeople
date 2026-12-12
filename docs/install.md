@@ -1,7 +1,8 @@
 # Install
 
-`BorisPeople.msi` installs Boris People for every user of the PC. It is self-contained: the .NET 10
-runtime and the Windows App SDK are inside it, so the PC needs nothing else. Windows 10 or 11, x64.
+`BorisPeople.msi` installs Boris People for the user who runs it, without administrator rights. It
+is self-contained: the .NET 10 runtime and the Windows App SDK are inside it, so the PC needs
+nothing else. Windows 10 or 11, x64.
 
 Before installing, an administrator registers the app in Entra ID once for the organisation. See
 [Registering the app in Entra ID](entra-registration.md). That gives you the two IDs the app needs:
@@ -11,12 +12,17 @@ the **Directory (tenant) ID** and the **Application (client) ID**.
 
 | What | Where |
 |---|---|
-| The app | `C:\Program Files\BorisPeople\` |
+| The app | `%LOCALAPPDATA%\Programs\BorisPeople\` |
 | Start menu shortcut | **Boris People** |
-| Starts at sign-in, for every user | `HKLM\Software\Microsoft\Windows\CurrentVersion\Run`, value `BorisPeople` (unless `AUTOSTART=0`) |
-| The IDs, if given | `HKLM\SOFTWARE\BorisPeople`, values `TenantId` and `ClientId` |
+| Starts at sign-in | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, value `BorisPeople` (unless `AUTOSTART=0`) |
+| The IDs, if given | `HKCU\Software\BorisPeople`, values `TenantId` and `ClientId` |
 
-It is a per-machine install, so it needs administrator rights (a UAC prompt when run by hand).
+It is a per-user install: no UAC prompt, and anyone can install, upgrade and uninstall it
+themselves. Each user of a shared PC installs their own copy.
+
+IDs passed to the installer can still be changed by the user in Settings. To lock them, push them to
+`HKLM\SOFTWARE\BorisPeople` instead (for example with an Intune registry setting or Group Policy):
+the app reads that first, and greys the fields out. See [Configuration](configuration.md).
 
 ## Installer options
 
@@ -47,12 +53,15 @@ Either:
 - **Win32 app:** wrap the MSI and use the full `msiexec` command above as the install command.
   Detection: the MSI product code.
 
-Assign it to devices, since it installs per machine.
+Assign it to users, and install it in the user context, since it installs per user.
 
 ## Upgrades
 
 Install the newer MSI over the top; it replaces the old version. If `TENANTID` and `CLIENTID` are
-not passed, the values already in `HKLM\SOFTWARE\BorisPeople` are kept.
+not passed, the values already in `HKCU\Software\BorisPeople` are kept.
+
+**From 1.0.0:** version 1.0.0 installed per machine, and a per-user install can't replace it. Uninstall
+1.0.0 first (it needs administrator rights), then install the new version.
 
 If the app is running when an upgrade starts, the installer asks for it to be closed. Closing the
 window normally only minimises it, so quit it with <kbd>Ctrl</kbd>+<kbd>Q</kbd> (or **Exit** on the
@@ -66,5 +75,5 @@ From **Settings > Apps > Installed apps**, or:
 msiexec /x BorisPeople.msi /qn
 ```
 
-This removes the app, the shortcut, the sign-in entry and the `HKLM` IDs. Each user's own settings
+This removes the app, the shortcut, the sign-in entry and the IDs. The user's other settings
 (`HKCU\Software\BorisPeople`) and logs (`%LOCALAPPDATA%\BorisPeople\logs`) are left behind.
