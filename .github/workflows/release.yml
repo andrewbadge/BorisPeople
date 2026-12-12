@@ -230,7 +230,9 @@ jobs:
             'AUTOSTART=0 to install without starting at sign-in. See docs/install.md for the details.',
             '',
             '**Upgrading:** install over the top (from 1.0.0, which installed per machine, uninstall it first).',
-            'Quit the running app first with Ctrl+Q, since closing the window only minimises it.'
+            'Quit the running app first with Ctrl+Q, since closing the window only minimises it.',
+            '',
+            'Free software under the GNU GPL v3 or later; the source for this release is the tagged commit.'
           )
           Set-Content -Path release-notes.md -Value $notes -Encoding utf8
 

@@ -10,6 +10,7 @@
 ![.NET](https://img.shields.io/badge/.NET-10-512BD4)
 ![WinUI](https://img.shields.io/badge/WinUI-3-0F6CBD)
 ![Microsoft Graph](https://img.shields.io/badge/Microsoft%20Graph-v1.0-F25022)
+[![Licence](https://img.shields.io/badge/licence-GPL--3.0--or--later-blue)](LICENSE)
 
 [Features](#features) ·
 [Quick start](#quick-start) ·
@@ -17,7 +18,8 @@
 [App registration](docs/entra-registration.md) ·
 [Configuration](docs/configuration.md) ·
 [How it works](docs/how-it-works.md) ·
-[Build from source](docs/building.md)
+[Build from source](docs/building.md) ·
+[License](docs/license.md)
 
 </div>
 
@@ -99,6 +101,7 @@ with [Building from source](docs/building.md).
 | [Configuration](docs/configuration.md) | Where the IDs come from, what is saved per user, the Settings sections, closing behaviour, logging |
 | [How it works](docs/how-it-works.md) | Sign-in, the Microsoft Graph calls, and what the app stores |
 | [Building from source](docs/building.md) | Prerequisites, building the app and the MSI, versions and releases, the GitHub Actions workflows, running from Visual Studio, demo mode |
+| [License](docs/license.md) | GPL-3.0-or-later, third-party components, trademarks |
 
 ## Repository layout
 
@@ -110,3 +113,4 @@ with [Building from source](docs/building.md).
 | [`.github/`](.github) | The Build and Release workflows, and Dependabot |
 | `BorisPeople.slnx` | The Visual Studio solution |
 | `Directory.Build.props` | Shared build settings and the version stamped on the app and the MSI |
+| `LICENSE` | The GNU General Public License v3, which the MSI installs beside the app as `LICENSE.txt` |
