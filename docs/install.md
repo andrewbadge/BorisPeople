@@ -61,6 +61,34 @@ Either:
 
 Assign it to users, and install it in the user context, since it installs per user.
 
+## RMM tools (Action1 and others)
+
+RMM agents such as Action1, NinjaOne or Datto run scripts as SYSTEM. Because the MSI installs per
+user, `msiexec` run as SYSTEM installs it for SYSTEM, not for the person using the PC. The script has
+to run `msiexec` as the signed-in user, for example through a one-off scheduled task:
+
+```powershell
+$User = (Get-CimInstance Win32_ComputerSystem).UserName   # empty if nobody is signed in
+$Action = New-ScheduledTaskAction -Execute "msiexec.exe" `
+    -Argument "/i `"C:\ProgramData\BorisPeople.msi`" TENANTID=<tenant-id> CLIENTID=<client-id> /qn /norestart"
+$Principal = New-ScheduledTaskPrincipal -UserId $User -LogonType Interactive -RunLevel Limited
+Register-ScheduledTask -TaskName "Install-BorisPeople" -Action $Action -Principal $Principal -Force | Out-Null
+Start-ScheduledTask -TaskName "Install-BorisPeople"
+# Wait for the task to leave the Running state, check LastTaskResult (0 = success), then Unregister-ScheduledTask
+```
+
+- **Nobody signed in:** there is no one to install for. Fail the job and let the RMM retry later.
+- **The MSI file:** put it somewhere the user can read, such as `C:\ProgramData`, not a SYSTEM
+  temp folder. The latest release is at
+  `https://api.github.com/repos/andrewbadge/BorisPeople/releases/latest` (the `.msi` asset).
+- **Parameters:** the same as [Installer options](#installer-options). Pass `TENANTID` and `CLIENTID`
+  so users never see the setup step. Leave `AUTOUPDATE` at its default and the app keeps itself up
+  to date, so the RMM only has to install it once.
+- **Detection:** `HKEY_USERS\<user's SID>\Software\BorisPeople`, value `installed` = `1`. The MSI
+  sets it and removes it on uninstall. A per-user MSI writes no `Uninstall` key in `HKCU`, so RMM
+  software inventories may not list it.
+- **Uninstall:** see [Uninstall from an RMM](#uninstall-from-an-rmm).
+
 ## Upgrades
 
 The app checks GitHub Releases once a day (a day after the last check, give or take up to two
@@ -91,3 +119,27 @@ msiexec /x BorisPeople.msi /qn
 
 This removes the app, the shortcut, the sign-in entry and the IDs. The user's other settings
 (`HKCU\Software\BorisPeople`) and logs (`%LOCALAPPDATA%\BorisPeople\logs`) are left behind.
+
+The product code changes with every version, so to uninstall without the MSI file, look it up. For
+a per-user install it is under
+`HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Installer\UserData\<user's SID>\Products\*\InstallProperties`,
+in the entry whose `Publisher` is `BorisPeople` (its `DisplayName` is `People`). The GUID is in
+that entry's `UninstallString`:
+
+```cmd
+msiexec /x {product-code} /qn /norestart
+```
+
+Quit the app first (it keeps running in the taskbar or tray), or the uninstall hits files in use.
+
+### Uninstall from an RMM
+
+As with installing, `msiexec /x` has to run as the user who installed it, not as SYSTEM. From an
+RMM script running as SYSTEM:
+
+1. Get the signed-in user and their SID. If nobody is signed in, fail the job so it retries later.
+2. Look up the product code under that SID, as above. If there is none, it isn't installed.
+3. Stop any process running from `%LOCALAPPDATA%\Programs\BorisPeople\`.
+4. Run `msiexec /x {product-code} /qn /norestart` as the user, through a one-off scheduled task as
+   in [RMM tools](#rmm-tools-action1-and-others).
+5. Look up the product code again to confirm it's gone.

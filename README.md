@@ -87,7 +87,8 @@ the installer includes everything the app needs.
    msiexec /i BorisPeople.msi TENANTID=<tenant-id> CLIENTID=<client-id> /qn
    ```
    Or run it yourself (no administrator rights needed: it installs for you only) and enter the
-   IDs when the app asks. See [Install](docs/install.md) for Intune and the other options.
+   IDs when the app asks. See [Install](docs/install.md) for Intune, RMM tools such as Action1, and
+   the other options.
 3. **Open People** from the Start menu. It signs in with your Windows account and loads the
    directory. From then on it starts when you sign in.
 
@@ -99,7 +100,7 @@ with [Building from source](docs/building.md).
 
 | Page | What it covers |
 |---|---|
-| [Install](docs/install.md) | The MSI, silent install and Intune, installer options, upgrades and uninstalling |
+| [Install](docs/install.md) | The MSI, silent install, Intune and RMM tools (Action1), installer options, upgrades and uninstalling |
 | [Registering the app in Entra ID](docs/entra-registration.md) | The app registration, its one permission, and where the IDs go |
 | [Configuration](docs/configuration.md) | Where the IDs come from, what is saved per user, the Settings sections, closing behaviour, logging |
 | [How it works](docs/how-it-works.md) | Sign-in, the Microsoft Graph calls, and what the app stores |
