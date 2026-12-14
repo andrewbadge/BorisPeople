@@ -38,6 +38,8 @@ calls or starts a Teams chat.
   your choices are kept between sessions.
 - **Stays out of the way.** Starts at sign-in, and closing it minimises it (or hides it in the
   system tray, if you prefer).
+- **Keeps itself up to date.** Checks GitHub once a day and installs new versions while you're not
+  using it, or only tells you, or doesn't check: your choice, or your IT team's.
 
 ### Features
 
@@ -85,7 +87,7 @@ the installer includes everything the app needs.
    ```
    Or run it yourself (no administrator rights needed: it installs for you only) and enter the
    IDs when the app asks. See [Install](docs/install.md) for Intune and the other options.
-3. **Open Boris People** from the Start menu. It signs in with your Windows account and loads the
+3. **Open People** from the Start menu. It signs in with your Windows account and loads the
    directory. From then on it starts when you sign in.
 
 Download `BorisPeople-<version>.msi` from the

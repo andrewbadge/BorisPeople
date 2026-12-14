@@ -16,14 +16,16 @@ public sealed record AppConfig(string TenantId, string ClientId, string Source)
 public static class SettingNames
 {
     public const string StatusFilter = "StatusFilter";          // Active | Disabled | All
-    public const string HideGuests = "HideGuests";              // True | False
-    public const string LicensedOnly = "LicensedOnly";          // True | False
+    public const string HideGuests = "HideGuests";              // True (default) | False
+    public const string LicensedOnly = "LicensedOnly";          // True (default) | False
     public const string DepartmentFilter = "DepartmentFilter";  // department name, or "All departments"
     public const string Theme = "Theme";                        // Light | Dark | System
     public const string DefaultView = "DefaultView";            // Large | Compact
     public const string ShowPhotos = "ShowPhotos";              // True | False (default True)
     public const string AutoRefreshMinutes = "AutoRefreshMinutes"; // 15 | 60 | 0 = on launch only (default 60)
     public const string CloseAction = "CloseAction";            // Taskbar (default) | Tray | Exit: what the window's X does
+    public const string AutoUpdate = "AutoUpdate";              // Automatic (default) | Notify | Off; also set by the MSI's AUTOUPDATE
+    public const string NextUpdateCheck = "NextUpdateCheck";    // UTC time of the next daily update check (not shown in Settings)
 }
 
 public static class ConfigurationService

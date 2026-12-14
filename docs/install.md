@@ -17,7 +17,7 @@ it `BorisPeople.msi`: use the name of the file you downloaded.
 | What | Where |
 |---|---|
 | The app | `%LOCALAPPDATA%\Programs\BorisPeople\` |
-| Start menu shortcut | **Boris People** |
+| Start menu shortcut | **People** (also its name in Installed apps) |
 | Starts at sign-in | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, value `BorisPeople` (unless `AUTOSTART=0`) |
 | The IDs, if given | `HKCU\Software\BorisPeople`, values `TenantId` and `ClientId` |
 
@@ -35,6 +35,7 @@ the app reads that first, and greys the fields out. See [Configuration](configur
 | `TENANTID` | none | Directory (tenant) ID: a GUID, or a domain such as `contoso.onmicrosoft.com` |
 | `CLIENTID` | none | Application (client) ID of the app registration |
 | `AUTOSTART` | `1` | `0` to install without starting at sign-in |
+| `AUTOUPDATE` | `Automatic` | `Notify` to only tell users about new versions, `Off` to never check (for example when Intune deploys updates) |
 
 The IDs are only written when both are given. Without them, each user is asked for them the first
 time the app opens (**Settings > Connection**, which links to the setup guide), and they are saved for
@@ -62,7 +63,15 @@ Assign it to users, and install it in the user context, since it installs per us
 
 ## Upgrades
 
-Install the newer MSI over the top; it replaces the old version. If `TENANTID` and `CLIENTID` are
+The app checks GitHub Releases once a day (a day after the last check, give or take up to two
+hours at random) and by default installs a new version itself: it downloads the MSI, checks it
+against the release's SHA-256, waits until the window isn't in the foreground, then installs it
+silently and starts again minimised. The installer log is `%TEMP%\BorisPeople-update.log`. Users
+pick **Install automatically**, **Notify me only** or **Off** in **Settings > About**; `AUTOUPDATE`
+sets it at install time. Only an installed copy updates itself, never one built from source or
+started with `--demo`. If Intune deploys new versions, pass `AUTOUPDATE=Off`.
+
+To update by hand, install the newer MSI over the top; it replaces the old version. If `TENANTID` and `CLIENTID` are
 not passed, the values already in `HKCU\Software\BorisPeople` are kept.
 
 **From 1.0.0:** version 1.0.0 installed per machine, and a per-user install can't replace it. Uninstall

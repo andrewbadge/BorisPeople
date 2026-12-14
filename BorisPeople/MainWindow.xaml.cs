@@ -40,6 +40,9 @@ public sealed partial class MainWindow : Window
     private DateTime? _lastRefresh;
     private DispatcherQueueTimer? _refreshTimer;
     private CancellationTokenSource? _selectionCts;
+    private DispatcherQueueTimer? _updateTimer;
+    private AvailableUpdate? _availableUpdate;  // the newer release found by the last check
+    private string? _downloadedUpdate;          // its MSI, once downloaded
 
     /// <summary>The selected person, bound by both the large and the compact layout.</summary>
     public PersonDetail Detail { get; } = new();
@@ -68,6 +71,7 @@ public sealed partial class MainWindow : Window
     {
         Activated -= MainWindow_Activated;
         RunGuarded(InitializeAndLoadDirectoryAsync, "Couldn't start loading the directory");
+        StartUpdateChecks();
     }
 
     /// <summary>
@@ -259,6 +263,130 @@ public sealed partial class MainWindow : Window
         return timer;
     }
 
+    // ---------------------------------------------------------------- Updates
+
+    /// <summary>
+    /// Every 15 minutes: check GitHub when the daily check is due, and install a downloaded update
+    /// once nobody is using the window. Not in demo mode or in a copy built from source.
+    /// </summary>
+    private void StartUpdateChecks()
+    {
+        if (App.IsDemo || !UpdateService.IsInstalled)
+        {
+            return;
+        }
+
+        _updateTimer = DispatcherQueue.CreateTimer();
+        _updateTimer.Interval = TimeSpan.FromMinutes(15);
+        _updateTimer.Tick += (_, _) => _ = UpdateTickAsync();
+        _updateTimer.Start();
+        _ = UpdateTickAsync();
+    }
+
+    /// <summary>One tick of the update timer. Never throws: a background update problem is only logged.</summary>
+    private async Task UpdateTickAsync()
+    {
+        try
+        {
+            var mode = UpdateService.Mode;
+            if (mode == "Off")
+            {
+                return;
+            }
+
+            if (_downloadedUpdate is not null)
+            {
+                if (mode == "Automatic" && !IsInUse())
+                {
+                    InstallUpdate(_downloadedUpdate);
+                }
+                return;
+            }
+
+            if (_availableUpdate is not null || !UpdateService.IsCheckDue())
+            {
+                return;
+            }
+
+            // Scheduled first, so a failed check (offline, GitHub down) waits a day rather than retrying every tick.
+            UpdateService.ScheduleNextCheck();
+            _availableUpdate = await UpdateService.CheckAsync();
+            if (_availableUpdate is null)
+            {
+                return;
+            }
+
+            Log.Info("Version {Version} is available", _availableUpdate.Version);
+            if (mode == "Notify")
+            {
+                ShowUpdateBar($"Boris People {_availableUpdate.Version} is available.", "Update now");
+                return;
+            }
+
+            _downloadedUpdate = await UpdateService.DownloadAsync(_availableUpdate);
+            if (!IsInUse())
+            {
+                InstallUpdate(_downloadedUpdate);
+                return;
+            }
+            ShowUpdateBar($"Boris People {_availableUpdate.Version} is ready. It installs next time you're not using the app.", "Restart now");
+        }
+        catch (Exception ex)
+        {
+            // An update that can't be checked or downloaded only waits for the next check.
+            Log.Warn(ex, "Update check failed");
+            _availableUpdate = null;
+        }
+    }
+
+    private void ShowUpdateBar(string message, string buttonText)
+    {
+        UpdateInfoBar.Message = message;
+        UpdateNowButton.Content = buttonText;
+        UpdateNowButton.IsEnabled = true;
+        UpdateInfoBar.IsOpen = true;
+    }
+
+    private void UpdateNowButton_Click(object sender, RoutedEventArgs e) =>
+        RunGuarded(async () =>
+        {
+            if (_availableUpdate is null)
+            {
+                return;
+            }
+
+            UpdateNowButton.IsEnabled = false;
+            UpdateInfoBar.Message = $"Downloading Boris People {_availableUpdate.Version}…";
+            try
+            {
+                _downloadedUpdate ??= await UpdateService.DownloadAsync(_availableUpdate);
+            }
+            finally
+            {
+                UpdateInfoBar.IsOpen = false;
+            }
+            InstallUpdate(_downloadedUpdate);
+        }, "Update failed");
+
+    /// <summary>Hands over to the installer and quits; the installer starts the new version.</summary>
+    private void InstallUpdate(string msiPath)
+    {
+        UpdateService.StartInstall(msiPath);
+        ExitApp();
+    }
+
+    [DllImport("user32.dll")]
+    private static extern nint GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern nint GetAncestor(nint hwnd, uint flags);
+
+    private const uint GA_ROOTOWNER = 3;
+
+    /// <summary>True while this window, or a window it owns such as Settings, is in the foreground.</summary>
+    private bool IsInUse() =>
+        GetAncestor(GetForegroundWindow(), GA_ROOTOWNER) == WindowNative.GetWindowHandle(this);
+
     // ---------------------------------------------------------------- Filters
 
     private void PopulateDepartmentFilter()
@@ -392,8 +520,8 @@ public sealed partial class MainWindow : Window
         };
         item.IsChecked = true;
         _statusFilter = (string)item.Tag;
-        HideGuestsFilterItem.IsChecked = ConfigurationService.GetUserSetting(SettingNames.HideGuests) == bool.TrueString;
-        LicensedOnlyFilterItem.IsChecked = ConfigurationService.GetUserSetting(SettingNames.LicensedOnly) == bool.TrueString;
+        HideGuestsFilterItem.IsChecked = ConfigurationService.GetUserSetting(SettingNames.HideGuests) != bool.FalseString;
+        LicensedOnlyFilterItem.IsChecked = ConfigurationService.GetUserSetting(SettingNames.LicensedOnly) != bool.FalseString;
         UpdateStatusFilterText();
     }
 
