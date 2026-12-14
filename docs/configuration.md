@@ -23,14 +23,16 @@ Everything a user chooses is saved in `HKCU\Software\BorisPeople`:
 | Value | Set from | Values |
 |---|---|---|
 | `StatusFilter` | Filter pill, Settings > Directory | `Active` (default), `Disabled`, `All` |
-| `HideGuests` | Filter pill, Settings > Directory | `True` / `False` |
-| `LicensedOnly` | Filter pill, Settings > Directory ("Show shared mailboxes" off) | `True` / `False` |
+| `HideGuests` | Filter pill, Settings > Directory | `True` (default) / `False` |
+| `LicensedOnly` | Filter pill, Settings > Directory ("Show shared mailboxes" off) | `True` (default) / `False` |
 | `DepartmentFilter` | Department pill, Settings > Directory | A department, or `All departments` |
 | `AutoRefreshMinutes` | Settings > Directory | `60` (default), `15`, `0` (on launch only) |
 | `Theme` | Settings > Appearance | `System` (default), `Light`, `Dark` |
 | `DefaultView` | Settings > Appearance | `Large` (default), `Compact` |
 | `ShowPhotos` | Settings > Appearance | `True` (default) / `False` |
 | `CloseAction` | Settings > Appearance | `Taskbar` (default), `Tray`, `Exit` |
+| `AutoUpdate` | Settings > About, or the MSI's `AUTOUPDATE` | `Automatic` (default), `Notify`, `Off` |
+| `NextUpdateCheck` | Set by the app | When the next daily update check is due (UTC) |
 
 ### Filters
 
@@ -69,4 +71,4 @@ their details. To log more, change `minlevel` in `nlog.config` next to the exe (
 | **Connection** | Connection status and **Test connection**, the tenant and client IDs, and a link to the setup guide |
 | **Directory** | The filters the app opens with, the department, shared mailboxes, auto-refresh |
 | **Appearance** | Theme, default view, profile photos, what closing the window does |
-| **About** | The installed version, and links to the source code, releases and issue tracker |
+| **About** | The installed version, how updates are installed, and links to the source code, releases and issue tracker |

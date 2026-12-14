@@ -3,7 +3,7 @@
   <!-- Per-user install: no administrator rights or UAC prompt. The app goes under
        %LocalAppData%\Programs and everything it registers goes in HKCU, so anyone can install,
        upgrade and uninstall it themselves. -->
-  <Package Name="Boris People"
+  <Package Name="People"
            Manufacturer="BorisPeople"
            Version="$(var.Version)"
            UpgradeCode="7A9B4C12-5D83-4E21-9A61-3F8C20B1D4E9"
@@ -23,7 +23,7 @@
     </StandardDirectory>
 
     <StandardDirectory Id="ProgramMenuFolder">
-      <Directory Id="ApplicationProgramsFolder" Name="Boris People" />
+      <Directory Id="ApplicationProgramsFolder" Name="People" />
     </StandardDirectory>
 
     <Property Id="TENANTID" Secure="yes" />
@@ -44,11 +44,20 @@
     <SetProperty Id="CLIENTID" Value="[PREV_CLIENTID]" After="AppSearch"
                  Condition="NOT CLIENTID AND PREV_CLIENTID" />
 
+    <!-- Updates: AUTOUPDATE=Automatic | Notify | Off. Not passed: the app's default (Automatic), or
+         on upgrade whatever is set now, since removing the old version removes the value it wrote. -->
+    <Property Id="AUTOUPDATE" Secure="yes" />
+    <Property Id="PREV_AUTOUPDATE">
+      <RegistrySearch Root="HKCU" Key="Software\BorisPeople" Name="AutoUpdate" Type="raw" />
+    </Property>
+    <SetProperty Id="AUTOUPDATE" Value="[PREV_AUTOUPDATE]" After="AppSearch"
+                 Condition="NOT AUTOUPDATE AND PREV_AUTOUPDATE" />
+
     <Feature Id="MainApplication" Title="Boris People" Level="1">
       <ComponentGroupRef Id="ApplicationFiles" />
       <Component Id="StartMenuShortcut" Directory="ApplicationProgramsFolder">
         <Shortcut Id="ApplicationStartMenuShortcut"
-                  Name="Boris People"
+                  Name="People"
                   Description="Boris People"
                   Target="[INSTALLFOLDER]BorisPeople.exe"
                   WorkingDirectory="INSTALLFOLDER" />
@@ -79,6 +88,10 @@
           <RegistryValue Name="TenantId" Type="string" Value="[TENANTID]" KeyPath="yes" />
           <RegistryValue Name="ClientId" Type="string" Value="[CLIENTID]" />
         </RegistryKey>
+      </Component>
+      <!-- Users can still change it in Settings > About. -->
+      <Component Directory="INSTALLFOLDER" Condition="AUTOUPDATE">
+        <RegistryValue Root="HKCU" Key="Software\BorisPeople" Name="AutoUpdate" Type="string" Value="[AUTOUPDATE]" KeyPath="yes" />
       </Component>
     </Feature>
 

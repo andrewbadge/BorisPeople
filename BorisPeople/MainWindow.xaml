@@ -53,7 +53,15 @@
             </StackPanel>
         </Grid>
 
-        <InfoBar x:Name="StatusInfoBar" Grid.Row="1" IsOpen="False" IsClosable="True" Margin="16,0,16,8" />
+        <StackPanel Grid.Row="1">
+            <InfoBar x:Name="StatusInfoBar" IsOpen="False" IsClosable="True" Margin="16,0,16,8" />
+            <!-- A newer version: available (Notify) or downloaded and waiting to install (Automatic) -->
+            <InfoBar x:Name="UpdateInfoBar" IsOpen="False" IsClosable="True" Severity="Informational" Margin="16,0,16,8">
+                <InfoBar.ActionButton>
+                    <Button x:Name="UpdateNowButton" Content="Update now" Click="UpdateNowButton_Click" />
+                </InfoBar.ActionButton>
+            </InfoBar>
+        </StackPanel>
 
         <!-- Shown when no Tenant ID / Client ID is configured -->
         <Grid x:Name="NotConfiguredPanel" Grid.Row="2" Visibility="Collapsed" Padding="40">

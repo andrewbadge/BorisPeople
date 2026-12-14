@@ -274,6 +274,21 @@
                         <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="0,4,0,0"
                                    Text="A people directory for Microsoft 365: find anyone in your organisation, see how to reach them, and who they work with." />
 
+                        <TextBlock Text="Updates" Style="{StaticResource SectionHeading}" />
+                        <Border Style="{StaticResource SettingCard}">
+                            <Grid>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="New versions" />
+                                    <TextBlock TextWrapping="Wrap" Text="Checked on GitHub once a day" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                </StackPanel>
+                                <ComboBox x:Name="AutoUpdateBox" HorizontalAlignment="Right" MinWidth="220" AutomationProperties.Name="New versions">
+                                    <ComboBoxItem Content="Install automatically" Tag="Automatic" />
+                                    <ComboBoxItem Content="Notify me only" Tag="Notify" />
+                                    <ComboBoxItem Content="Off" Tag="Off" />
+                                </ComboBox>
+                            </Grid>
+                        </Border>
+
                         <TextBlock Text="Links" Style="{StaticResource SectionHeading}" />
                         <Border Style="{StaticResource SettingCard}">
                             <StackPanel Spacing="8">
@@ -289,7 +304,7 @@
                             <StackPanel Spacing="8">
                                 <TextBlock TextWrapping="Wrap" Text="Copyright (C) 2026 Andrew Badge." />
                                 <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                           Text="Free software under the GNU General Public License v3 or later, with no warranty. No telemetry: the app talks only to Microsoft sign-in and Microsoft Graph." />
+                                           Text="Free software under the GNU General Public License v3 or later, with no warranty. No telemetry: the app talks only to Microsoft sign-in, Microsoft Graph, and GitHub to check for updates." />
                                 <HyperlinkButton Content="Licence and third-party components" Padding="0" NavigateUri="https://github.com/andrewbadge/BorisPeople/blob/main/docs/license.md" />
                             </StackPanel>
                         </Border>

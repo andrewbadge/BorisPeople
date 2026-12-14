@@ -61,5 +61,11 @@ public partial class App : Application
             LogManager.Shutdown();
         };
         _window.Activate();
+
+        // Started again by an automatic update: stay out of the way, as the old copy was.
+        if (Environment.GetCommandLineArgs().Contains("--updated", StringComparer.OrdinalIgnoreCase))
+        {
+            (_window.AppWindow.Presenter as Microsoft.UI.Windowing.OverlappedPresenter)?.Minimize();
+        }
     }
 }

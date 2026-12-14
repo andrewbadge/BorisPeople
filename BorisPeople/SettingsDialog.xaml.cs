@@ -13,6 +13,7 @@ namespace BorisPeople;
 /// Settings, three sections. Connection: Tenant ID and Client ID (saved per user; values an
 /// administrator set in HKLM win, so they are read-only). Directory: launch filters and auto-refresh.
 /// Appearance: theme (applies and saves straight away), default view and profile photos.
+/// About: version, links and how updates are installed.
 /// </summary>
 public sealed partial class SettingsDialog : Window
 {
@@ -61,8 +62,8 @@ public sealed partial class SettingsDialog : Window
 
         // Directory
         var statusFilter = ConfigurationService.GetUserSetting(SettingNames.StatusFilter) ?? "Active";
-        var hideGuests = ConfigurationService.GetUserSetting(SettingNames.HideGuests) == bool.TrueString;
-        var licensedOnly = ConfigurationService.GetUserSetting(SettingNames.LicensedOnly) == bool.TrueString;
+        var hideGuests = ConfigurationService.GetUserSetting(SettingNames.HideGuests) != bool.FalseString;
+        var licensedOnly = ConfigurationService.GetUserSetting(SettingNames.LicensedOnly) != bool.FalseString;
         UserFilterBox.SelectedIndex = (statusFilter, hideGuests, licensedOnly) switch
         {
             ("Active", true, true) => 0,
@@ -92,6 +93,9 @@ public sealed partial class SettingsDialog : Window
         var closeAction = ConfigurationService.GetUserSetting(SettingNames.CloseAction) ?? "Taskbar";
         CloseActionBox.SelectedItem = CloseActionBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == closeAction)
                                       ?? CloseActionBox.Items[0];
+
+        // About
+        AutoUpdateBox.SelectedItem = AutoUpdateBox.Items.OfType<ComboBoxItem>().First(i => (string)i.Tag == UpdateService.Mode);
 
         SectionList.SelectedItem = ConnectionItem;
 
@@ -268,6 +272,7 @@ public sealed partial class SettingsDialog : Window
             ConfigurationService.SetUserSetting(SettingNames.DefaultView, DefaultViewButtons.SelectedIndex == 1 ? "Compact" : "Large");
             ConfigurationService.SetUserSetting(SettingNames.ShowPhotos, PhotosSwitch.IsOn.ToString());
             ConfigurationService.SetUserSetting(SettingNames.CloseAction, (string)((ComboBoxItem)CloseActionBox.SelectedItem).Tag);
+            ConfigurationService.SetUserSetting(SettingNames.AutoUpdate, (string)((ComboBoxItem)AutoUpdateBox.SelectedItem).Tag);
             _saved = true;
             Close();
         }
