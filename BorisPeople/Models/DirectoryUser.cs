@@ -124,6 +124,10 @@ public sealed class DirectoryUser : INotifyPropertyChanged
     [JsonIgnore]
     public bool HasDepartment => !string.IsNullOrWhiteSpace(Department);
 
+    /// <summary>Shows the job title's copy button only when there is a title to copy.</summary>
+    [JsonIgnore]
+    public bool HasJobTitle => !string.IsNullOrWhiteSpace(JobTitle);
+
     /// <summary>Number for the Call button: mobile first, then the first business phone.</summary>
     [JsonIgnore]
     public string? CallNumber =>

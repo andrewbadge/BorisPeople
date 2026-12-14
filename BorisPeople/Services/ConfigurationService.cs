@@ -24,6 +24,7 @@ public static class SettingNames
     public const string ShowPhotos = "ShowPhotos";              // True | False (default True)
     public const string AutoRefreshMinutes = "AutoRefreshMinutes"; // 15 | 60 | 0 = on launch only (default 60)
     public const string CloseAction = "CloseAction";            // Taskbar (default) | Tray | Exit: what the window's X does
+    public const string GalleryShowAll = "GalleryShowAll";      // True | False (default False: the gallery shows only people with a photo)
     public const string AutoUpdate = "AutoUpdate";              // Automatic (default) | Notify | Off; also set by the MSI's AUTOUPDATE
     public const string NextUpdateCheck = "NextUpdateCheck";    // UTC time of the next daily update check (not shown in Settings)
 }

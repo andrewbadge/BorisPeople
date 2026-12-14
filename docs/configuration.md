@@ -30,6 +30,7 @@ Everything a user chooses is saved in `HKCU\Software\BorisPeople`:
 | `Theme` | Settings > Appearance | `System` (default), `Light`, `Dark` |
 | `DefaultView` | Settings > Appearance | `Large` (default), `Compact` |
 | `ShowPhotos` | Settings > Appearance | `True` (default) / `False` |
+| `GalleryShowAll` | The gallery's "Include people without a photo" | `True` / `False` (default: photos only) |
 | `CloseAction` | Settings > Appearance | `Taskbar` (default), `Tray`, `Exit` |
 | `AutoUpdate` | Settings > About, or the MSI's `AUTOUPDATE` | `Automatic` (default), `Notify`, `Off` |
 | `NextUpdateCheck` | Set by the app | When the next daily update check is due (UTC) |
@@ -56,6 +57,15 @@ Everything a user chooses is saved in `HKCU\Software\BorisPeople`:
 **Compact** is a 420-pixel-wide window with just the list; picking someone shows their card in its
 place. Maximising the compact window switches to the large view, and restoring it goes back.
 `DefaultView` is the view the app opens in.
+
+### Gallery
+
+**Gallery** in the header swaps the list for photo tiles with names, using the same search and
+filters. It shows only people with a photo unless **Include people without a photo** is ticked
+(`GalleryShowAll`); photos load in the background, four at a time, and people appear as theirs
+arrives. Clicking someone opens their card: in the large view the gallery closes to show it, in
+compact the card swaps in over the gallery and **All people** goes back to it. The gallery is
+unavailable while profile photos are turned off.
 
 ## Logging
 

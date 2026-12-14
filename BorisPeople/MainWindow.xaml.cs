@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Collections.ObjectModel;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.WindowsRuntime;
 using BorisPeople.Models;
@@ -43,6 +44,12 @@ public sealed partial class MainWindow : Window
     private DispatcherQueueTimer? _updateTimer;
     private AvailableUpdate? _availableUpdate;  // the newer release found by the last check
     private string? _downloadedUpdate;          // its MSI, once downloaded
+    private bool _isGallery;
+    private ObservableCollection<DirectoryUser> _galleryUsers = []; // edited in step with the filters, so the scroll position stays
+    private CancellationTokenSource? _galleryCts;
+    private DispatcherQueueTimer? _gallerySyncTimer; // batches gallery updates while photos stream in
+    private DispatcherQueueTimer? _searchTimer;      // waits for a pause in typing before filtering
+    private string _appliedQuery = string.Empty;     // the search text the list was last filtered by
 
     /// <summary>The selected person, bound by both the large and the compact layout.</summary>
     public PersonDetail Detail { get; } = new();
@@ -53,6 +60,9 @@ public sealed partial class MainWindow : Window
         RestoreFilters();
         ApplyTheme(SettingsDialog.SavedTheme);
         _showPhotos = ConfigurationService.GetUserSetting(SettingNames.ShowPhotos) != bool.FalseString;
+        GalleryToggleButton.IsEnabled = _showPhotos;
+        GalleryShowAllCheckBox.IsChecked = ConfigurationService.GetUserSetting(SettingNames.GalleryShowAll) == bool.TrueString;
+        GalleryGridView.ItemsSource = _galleryUsers;
         SetCompact(ConfigurationService.GetUserSetting(SettingNames.DefaultView) == "Compact");
 
         Activated += MainWindow_Activated;
@@ -217,6 +227,10 @@ public sealed partial class MainWindow : Window
 
             var selectedId = Detail.User?.Id;
             ApplyFilter();
+            if (_isGallery)
+            {
+                LoadGalleryPhotos(); // people new since the last load
+            }
 
             // Keep the same person selected across a refresh.
             if (selectedId is not null && _usersById.TryGetValue(selectedId, out var reselect) && _filteredUsers.Contains(reselect))
@@ -440,7 +454,7 @@ public sealed partial class MainWindow : Window
 
     private void ApplyFilter()
     {
-        var query = SearchBox.Text?.Trim() ?? string.Empty;
+        var query = _appliedQuery = SearchBox.Text?.Trim() ?? string.Empty;
         IEnumerable<DirectoryUser> filtered = _allUsers.Where(MatchesStatusFilter);
 
         if (_department != AllDepartmentsOption)
@@ -463,10 +477,12 @@ public sealed partial class MainWindow : Window
         _usersView.Source = _filteredUsers.GroupBy(u => u.GroupKey).Select(g => new UserGroup(g.Key, g)).ToList();
         UsersListView.ItemsSource = _usersView.View;
 
-        UserCountBadge.Text = _filteredUsers.Count == _allUsers.Count
-            ? $"{_allUsers.Count}"
-            : $"{_filteredUsers.Count} of {_allUsers.Count}";
+        UpdateCountBadge(_filteredUsers.Count);
+        SyncGallery();
     }
+
+    private void UpdateCountBadge(int shown) =>
+        UserCountBadge.Text = shown == _allUsers.Count ? $"{_allUsers.Count}" : $"{shown} of {_allUsers.Count}";
 
     // accountEnabled is null only if Graph omitted it; treat that as active rather than hide the user.
     private bool MatchesStatusFilter(DirectoryUser user) =>
@@ -525,7 +541,31 @@ public sealed partial class MainWindow : Window
         UpdateStatusFilterText();
     }
 
-    private void SearchBox_TextChanged(object sender, TextChangedEventArgs e) => ApplyFilter();
+    /// <summary>
+    /// Filters 150 ms after the last keystroke, not on every key: each pass rebuilds the whole
+    /// list, which at thousands of people would make typing lag.
+    /// </summary>
+    private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_searchTimer is null)
+        {
+            _searchTimer = DispatcherQueue.CreateTimer();
+            _searchTimer.Interval = TimeSpan.FromMilliseconds(150);
+            _searchTimer.IsRepeating = false;
+            // Skipped if something already filtered for this text (clicking a manager clears the
+            // search and filters at once): re-filtering would reset the list and lose its selection.
+            _searchTimer.Tick += (_, _) =>
+            {
+                if ((SearchBox.Text?.Trim() ?? string.Empty) != _appliedQuery)
+                {
+                    ApplyFilter();
+                }
+            };
+        }
+
+        _searchTimer.Stop(); // restart the wait
+        _searchTimer.Start();
+    }
 
     // ---------------------------------------------------------------- Header
 
@@ -615,11 +655,11 @@ public sealed partial class MainWindow : Window
         ListColumn.Width = compact ? new GridLength(1, GridUnitType.Star) : new GridLength(320);
         DetailColumn.Width = compact ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
         OrgColumn.Width = compact ? new GridLength(0) : new GridLength(330);
-        DetailCard.Visibility = OrgCard.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        DetailCard.Visibility = OrgCard.Visibility = compact || _isGallery ? Visibility.Collapsed : Visibility.Visible;
         MainWorkspaceGrid.ColumnSpacing = compact ? 0 : 12;
         MainWorkspaceGrid.Padding = compact ? new Thickness(12, 0, 12, 12) : new Thickness(16, 0, 16, 16);
 
-        RefreshLabel.Visibility = ViewToggleLabel.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        RefreshLabel.Visibility = ViewToggleLabel.Visibility = GalleryLabel.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
         ViewToggleIcon.Glyph = compact ? "" : "";
         var toggleText = compact ? "Expand to full view" : "Switch to compact view";
         ToolTipService.SetToolTip(ViewToggleButton, toggleText);
@@ -662,6 +702,180 @@ public sealed partial class MainWindow : Window
     {
         var scale = GetDpiForWindow(WindowNative.GetWindowHandle(this)) / 96.0;
         AppWindow.Resize(new Windows.Graphics.SizeInt32((int)(width * scale), (int)(height * scale)));
+    }
+
+    // ---------------------------------------------------------------- Gallery
+
+    private void GalleryToggleButton_Click(object sender, RoutedEventArgs e) => SetGallery(GalleryToggleButton.IsChecked == true);
+
+    /// <summary>
+    /// The gallery takes the list's place: the same search and filters, photo tiles instead of rows.
+    /// Large: it spans all three columns, and picking someone goes back to the list with them open.
+    /// Compact: picking someone swaps their card in over the gallery, so Back returns to it.
+    /// </summary>
+    private void SetGallery(bool on)
+    {
+        _isGallery = on;
+        GalleryToggleButton.IsChecked = on;
+        UsersListView.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+        GalleryGridView.Visibility = GalleryOptions.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        Grid.SetColumnSpan(ListCard, on ? 3 : 1);
+        DetailCard.Visibility = OrgCard.Visibility = _isCompact || on ? Visibility.Collapsed : Visibility.Visible;
+        ShowCompactDetail(false);
+
+        if (on)
+        {
+            SyncGallery();
+            LoadGalleryPhotos();
+        }
+        else
+        {
+            _galleryCts?.Cancel();
+            GalleryLoadingPanel.Visibility = Visibility.Collapsed;
+            UpdateCountBadge(_filteredUsers.Count);
+        }
+    }
+
+    /// <summary>
+    /// Brings the gallery in line with the filtered list: everyone, or only people whose photo has
+    /// loaded. Edits the collection in place rather than replacing it, so the gallery doesn't jump
+    /// back to the top each time another photo arrives.
+    /// </summary>
+    private void SyncGallery()
+    {
+        if (!_isGallery)
+        {
+            return;
+        }
+
+        var showAll = GalleryShowAllCheckBox.IsChecked == true;
+        var target = _filteredUsers.Where(u => showAll || u.Photo is not null).ToList();
+        var keep = new HashSet<DirectoryUser>(target, ReferenceEqualityComparer.Instance);
+
+        // A big change (opening the gallery, a new filter or search) is quicker as one new collection
+        // than thousands of single edits, each redrawing the gallery. Only then does the scroll reset.
+        var common = _galleryUsers.Count(keep.Contains);
+        if (_galleryUsers.Count - common + target.Count - common > 200)
+        {
+            _galleryUsers = new ObservableCollection<DirectoryUser>(target);
+            GalleryGridView.ItemsSource = _galleryUsers;
+            UpdateCountBadge(_galleryUsers.Count);
+            return;
+        }
+
+        for (var i = _galleryUsers.Count - 1; i >= 0; i--)
+        {
+            if (!keep.Contains(_galleryUsers[i]))
+            {
+                _galleryUsers.RemoveAt(i);
+            }
+        }
+
+        // Both lists are in name order, so what's left is in target's order: inserting at each
+        // mismatch rebuilds target exactly.
+        for (var i = 0; i < target.Count; i++)
+        {
+            if (i >= _galleryUsers.Count || !ReferenceEquals(_galleryUsers[i], target[i]))
+            {
+                _galleryUsers.Insert(i, target[i]);
+            }
+        }
+
+        UpdateCountBadge(_galleryUsers.Count);
+    }
+
+    /// <summary>
+    /// Fetches the photo of everyone not asked about yet, four at a time, adding each person to the
+    /// gallery as their photo arrives. Photos go in the shared cache, so the list and cards use them too.
+    /// </summary>
+    // async void: the whole body is inside the try, so no error can escape to the dispatcher.
+    private async void LoadGalleryPhotos()
+    {
+        _galleryCts?.Cancel();
+        var cts = _galleryCts = new CancellationTokenSource();
+        try
+        {
+            // The people the filters show first, in gallery order; everyone else after.
+            var pending = _filteredUsers.Concat(_allUsers).Distinct()
+                .Where(u => !string.IsNullOrWhiteSpace(u.Id) && !_photoCache.ContainsKey(u.Id)).ToList();
+            if (pending.Count == 0)
+            {
+                return;
+            }
+
+            GalleryLoadingPanel.Visibility = Visibility.Visible;
+            using var gate = new SemaphoreSlim(4); // gentle on Graph's throttling
+            await Task.WhenAll(pending.Select(async user =>
+            {
+                await gate.WaitAsync(cts.Token);
+                try
+                {
+                    await LoadUserPhotoAsync(user, cts.Token);
+                    RequestGallerySync();
+                }
+                finally
+                {
+                    gate.Release();
+                }
+            }));
+        }
+        catch (OperationCanceledException)
+        {
+            // The gallery was closed, or a refresh started a new load.
+        }
+        catch (Exception ex)
+        {
+            Log.Warn(ex, "Couldn't load the gallery's photos");
+        }
+        finally
+        {
+            if (_galleryCts == cts)
+            {
+                GalleryLoadingPanel.Visibility = Visibility.Collapsed;
+                SyncGallery(); // the last photos, without waiting for the batch timer
+            }
+        }
+    }
+
+    /// <summary>
+    /// Updates the gallery within a quarter of a second, once for however many photos arrived in
+    /// that time: syncing per photo is a pass over everyone each time, which at 10,000 people stalls the window.
+    /// </summary>
+    private void RequestGallerySync()
+    {
+        if (_gallerySyncTimer is null)
+        {
+            _gallerySyncTimer = DispatcherQueue.CreateTimer();
+            _gallerySyncTimer.Interval = TimeSpan.FromMilliseconds(250);
+            _gallerySyncTimer.IsRepeating = false;
+            _gallerySyncTimer.Tick += (_, _) => SyncGallery();
+        }
+
+        if (!_gallerySyncTimer.IsRunning)
+        {
+            _gallerySyncTimer.Start();
+        }
+    }
+
+    private void GalleryGridView_ItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is not DirectoryUser user)
+        {
+            return;
+        }
+
+        if (!_isCompact)
+        {
+            SetGallery(false); // the card needs the columns the gallery was using
+        }
+        NavigateToUser(user);
+        ShowCompactDetail(true); // compact only
+    }
+
+    private void GalleryShowAllCheckBox_Click(object sender, RoutedEventArgs e)
+    {
+        ConfigurationService.SetUserSetting(SettingNames.GalleryShowAll, (GalleryShowAllCheckBox.IsChecked == true).ToString());
+        SyncGallery();
     }
 
     // ---------------------------------------------------------------- Settings and theme
@@ -716,6 +930,11 @@ public sealed partial class MainWindow : Window
     private void SetPhotosEnabled(bool enabled)
     {
         _showPhotos = enabled;
+        GalleryToggleButton.IsEnabled = enabled; // a gallery of photos needs photos
+        if (!enabled)
+        {
+            SetGallery(false);
+        }
         if (!enabled)
         {
             // Avatars fall back to initials as soon as Photo is cleared.
@@ -855,7 +1074,9 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
-            var bitmap = new BitmapImage();
+            // Decoded small: Graph sends up to 648x648, which held unshrunk is ~1.6 MB a person. 144 px
+            // covers the largest avatar (96) at 150% scaling, at ~80 KB.
+            var bitmap = new BitmapImage { DecodePixelWidth = 144 };
             using var stream = new InMemoryRandomAccessStream();
             await stream.WriteAsync(bytes.AsBuffer());
             stream.Seek(0);
