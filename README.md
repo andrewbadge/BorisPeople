@@ -34,6 +34,7 @@ calls or starts a Teams chat.
   signed in to Windows with.
 - **Large or compact.** A three-column view for a big screen, or a narrow window that sits beside
   your work.
+- **Photo gallery.** Faces and names at a glance; click one to open their card.
 - **Sensible filters, remembered.** Hide disabled accounts, guests and shared mailboxes by default;
   your choices are kept between sessions.
 - **Stays out of the way.** Starts at sign-in, and closing it minimises it (or hides it in the

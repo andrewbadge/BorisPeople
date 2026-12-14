@@ -32,6 +32,7 @@ public sealed class GraphService : IDirectoryService
     private const string BaseUrl = "https://graph.microsoft.com/v1.0";
     private const string UserSelectFields = "id,accountEnabled,userType,assignedLicenses,displayName,mail,userPrincipalName,jobTitle,department,businessPhones,mobilePhone,officeLocation";
 
+    private static readonly NLog.Logger Log = NLog.LogManager.GetCurrentClassLogger();
     private static readonly HttpClient HttpClient = new();
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -55,8 +56,7 @@ public sealed class GraphService : IDirectoryService
 
         while (!string.IsNullOrEmpty(nextUrl))
         {
-            using var request = await CreateRequestAsync(HttpMethod.Get, nextUrl, cancellationToken).ConfigureAwait(false);
-            using var response = await HttpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            using var response = await SendAsync(nextUrl, cancellationToken).ConfigureAwait(false);
             await EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
 
             await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
@@ -81,8 +81,7 @@ public sealed class GraphService : IDirectoryService
     /// </summary>
     public async Task<string?> TestConnectionAsync(CancellationToken cancellationToken = default)
     {
-        using var request = await CreateRequestAsync(HttpMethod.Get, $"{BaseUrl}/users?$top=1&$select=id", cancellationToken).ConfigureAwait(false);
-        using var response = await HttpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        using var response = await SendAsync($"{BaseUrl}/users?$top=1&$select=id", cancellationToken).ConfigureAwait(false);
         await EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
         return AccountDomain;
     }
@@ -96,8 +95,7 @@ public sealed class GraphService : IDirectoryService
     public async Task<DirectoryUser?> GetManagerAsync(string userId, CancellationToken cancellationToken = default)
     {
         var url = $"{BaseUrl}/users/{Uri.EscapeDataString(userId)}/manager?$select={UserSelectFields}";
-        using var request = await CreateRequestAsync(HttpMethod.Get, url, cancellationToken).ConfigureAwait(false);
-        using var response = await HttpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        using var response = await SendAsync(url, cancellationToken).ConfigureAwait(false);
 
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
@@ -117,10 +115,7 @@ public sealed class GraphService : IDirectoryService
     public async Task<List<DirectoryUser>> GetManagementChainAsync(string userId, CancellationToken cancellationToken = default)
     {
         var url = $"{BaseUrl}/users/{Uri.EscapeDataString(userId)}?$select={UserSelectFields}&$expand=manager($levels=max;$select={UserSelectFields})&$count=true";
-        using var request = await CreateRequestAsync(HttpMethod.Get, url, cancellationToken).ConfigureAwait(false);
-        request.Headers.Add("ConsistencyLevel", "eventual");
-
-        using var response = await HttpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        using var response = await SendAsync(url, cancellationToken, consistencyLevel: "eventual").ConfigureAwait(false);
 
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
@@ -157,8 +152,7 @@ public sealed class GraphService : IDirectoryService
 
         while (!string.IsNullOrEmpty(nextUrl))
         {
-            using var request = await CreateRequestAsync(HttpMethod.Get, nextUrl, cancellationToken).ConfigureAwait(false);
-            using var response = await HttpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            using var response = await SendAsync(nextUrl, cancellationToken).ConfigureAwait(false);
 
             if (response.StatusCode == HttpStatusCode.NotFound)
             {
@@ -189,29 +183,55 @@ public sealed class GraphService : IDirectoryService
     public async Task<byte[]?> GetUserPhotoBytesAsync(string userId, CancellationToken cancellationToken = default)
     {
         var url = $"{BaseUrl}/users/{Uri.EscapeDataString(userId)}/photo/$value";
-        using var request = await CreateRequestAsync(HttpMethod.Get, url, cancellationToken).ConfigureAwait(false);
-        using var response = await HttpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        using var response = await SendAsync(url, cancellationToken).ConfigureAwait(false);
 
+        // Only a 404 means "no photo". Anything else (throttling, a network blip) throws, so the
+        // caller doesn't remember this person as photo-less and asks again later.
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
             return null;
         }
 
-        if (!response.IsSuccessStatusCode)
-        {
-            return null;
-        }
-
+        response.EnsureSuccessStatusCode();
         return await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<HttpRequestMessage> CreateRequestAsync(HttpMethod method, string url, CancellationToken cancellationToken)
+    /// <summary>
+    /// GETs a Graph URL. When Graph is throttling (429) or briefly unavailable (503, 504) it waits
+    /// as long as Retry-After asks (else 2, 4, 8 s; at most a minute) and tries again, up to
+    /// <see cref="MaxRetries"/> times; then the last response goes back to the caller as it is.
+    /// </summary>
+    private async Task<HttpResponseMessage> SendAsync(string url, CancellationToken cancellationToken, string? consistencyLevel = null)
     {
-        var authResult = await _authService.AcquireTokenAsync(cancellationToken).ConfigureAwait(false);
-        var request = new HttpRequestMessage(method, url);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", authResult.AccessToken);
-        return request;
+        for (var attempt = 1; ; attempt++)
+        {
+            var authResult = await _authService.AcquireTokenAsync(cancellationToken).ConfigureAwait(false);
+            using var request = new HttpRequestMessage(HttpMethod.Get, url); // a request can only be sent once, so a new one each try
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", authResult.AccessToken);
+            if (consistencyLevel is not null)
+            {
+                request.Headers.Add("ConsistencyLevel", consistencyLevel);
+            }
+
+            var response = await HttpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            if (attempt > MaxRetries ||
+                response.StatusCode is not (HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout))
+            {
+                return response;
+            }
+
+            var retryAfter = response.Headers.RetryAfter;
+            var delay = retryAfter?.Delta
+                        ?? (retryAfter?.Date is { } date ? date - DateTimeOffset.UtcNow : (TimeSpan?)null)
+                        ?? TimeSpan.FromSeconds(Math.Pow(2, attempt));
+            delay = TimeSpan.FromSeconds(Math.Clamp(delay.TotalSeconds, 1, 60));
+            Log.Info("Graph returned {Status}; retrying in {Delay}s", (int)response.StatusCode, delay.TotalSeconds);
+            response.Dispose();
+            await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
+        }
     }
+
+    private const int MaxRetries = 3;
 
     private static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
