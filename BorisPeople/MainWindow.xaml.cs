@@ -1206,6 +1206,16 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    /// <summary>Copies the reporting line's email addresses (organisation header, and compact "Reports to").</summary>
+    private void CopyChainEmails_Click(object sender, RoutedEventArgs e)
+    {
+        var emails = Detail.ChainEmails;
+        if (emails.Length > 0)
+        {
+            RunGuarded(() => CopyWithFeedbackAsync((Button)sender, emails), "Couldn't copy to the clipboard");
+        }
+    }
+
     private void CopyField_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: string value } button && !string.IsNullOrWhiteSpace(value))

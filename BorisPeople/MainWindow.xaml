@@ -365,7 +365,14 @@
                             </ItemsControl>
 
                             <StackPanel Visibility="{x:Bind Detail.HasManager, Mode=OneWay}">
-                                <TextBlock Text="Reports to" FontSize="12" Margin="0,16,0,6" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <StackPanel Orientation="Horizontal" Margin="0,16,0,6" Spacing="4">
+                                    <TextBlock Text="Reports to" FontSize="12" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <Button Padding="6,3" Background="Transparent" BorderThickness="0"
+                                            IsEnabled="{x:Bind Detail.CanCopyChainEmails, Mode=OneWay}" Click="CopyChainEmails_Click"
+                                            ToolTipService.ToolTip="Copy reporting line emails" AutomationProperties.Name="Copy reporting line emails">
+                                        <FontIcon Glyph="&#xE8C8;" FontSize="12" />
+                                    </Button>
+                                </StackPanel>
                                 <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="10,8" Click="ManagerButton_Click">
                                     <Grid ColumnSpacing="10">
                                         <Grid.ColumnDefinitions>
@@ -557,7 +564,14 @@
                 <ScrollViewer>
                     <StackPanel Padding="18,22">
                         <Grid Margin="0,0,0,16">
-                            <TextBlock Text="Organisation" FontSize="16" FontWeight="SemiBold" />
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="Organisation" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <Button Padding="6,3" Background="Transparent" BorderThickness="0"
+                                        IsEnabled="{x:Bind Detail.CanCopyChainEmails, Mode=OneWay}" Click="CopyChainEmails_Click"
+                                        ToolTipService.ToolTip="Copy reporting line emails" AutomationProperties.Name="Copy reporting line emails">
+                                    <FontIcon Glyph="&#xE8C8;" FontSize="12" />
+                                </Button>
+                            </StackPanel>
                             <ProgressRing Width="18" Height="18" HorizontalAlignment="Right"
                                           IsActive="{x:Bind Detail.IsLoadingRelationships, Mode=OneWay}" />
                         </Grid>
