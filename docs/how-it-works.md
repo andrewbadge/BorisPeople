@@ -22,9 +22,20 @@ exactly what the signed-in user is allowed to see. It never writes to the direct
 | Direct reports (one level) | `GET /users/{id}/directReports` |
 | Photo | `GET /users/{id}/photo/$value` |
 | Test connection (Settings) | `GET /users?$top=1&$select=id` |
+| Presence (optional, `Presence.Read.All`) | `POST /communications/getPresencesByUserId` |
+| Automatic reply (optional, `Mail.Read`) | `POST /me/getMailTips` with `automaticReplies` |
+| Time zone (optional, `Calendars.ReadBasic`) | `POST /me/calendar/getSchedule` for the next hour, which returns their working hours' time zone |
 
 The whole list loads at start-up and on **Refresh** (and on the auto-refresh timer, hourly by
-default). Opening a person loads their reporting line, direct reports and photos.
+default). Opening a person loads their reporting line, direct reports and photos, and, where the
+optional permissions are granted, their presence, automatic reply and time zone. Those three are
+asked for silently, as a separate token each: if one isn't granted the app stops asking until it
+restarts, and the extra doesn't show ([Registering the app](entra-registration.md#optional-permissions)).
+
+Photos are kept in memory and fetched again when they are shown (on the card or in the gallery)
+and older than **Settings > Directory > Profile photos** (a day by default). **Refresh** fetches
+them all again; until a new one arrives the old one stays. A photo changed in Microsoft 365 can
+take a while to reach Graph, so it may not show straight away even then.
 
 ## Actions
 

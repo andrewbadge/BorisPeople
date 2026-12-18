@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 using System.Text.Json.Serialization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media.Imaging;
@@ -9,6 +10,7 @@ namespace BorisPeople.Models;
 public sealed class DirectoryUser : INotifyPropertyChanged
 {
     private BitmapImage? _photo;
+    private string? _presence;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -68,6 +70,24 @@ public sealed class DirectoryUser : INotifyPropertyChanged
             if (!ReferenceEquals(_photo, value))
             {
                 _photo = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Teams availability from Graph (Available, Busy, Away, Offline, ...), or null when unknown:
+    /// not fetched, or no Presence.Read.All. Fetched for the people on the contact card only.
+    /// </summary>
+    [JsonIgnore]
+    public string? Presence
+    {
+        get => _presence;
+        set
+        {
+            if (_presence != value)
+            {
+                _presence = value;
                 OnPropertyChanged();
             }
         }
@@ -240,6 +260,28 @@ public sealed class ContactField
     public bool ShowAsText => !IsLink && !IsEmpty;
 }
 
+/// <summary>Someone's automatic reply ("out of office") while it is on.</summary>
+/// <param name="Message">The reply as plain text.</param>
+/// <param name="Until">When it is scheduled to end (local time), if it is scheduled.</param>
+public sealed record AutomaticReply(string Message, DateTime? Until)
+{
+    /// <summary>"Out of office until Mon 5 Jan", or just "Out of office" when there is no end date.</summary>
+    public string Title => Until is { } until ? $"Out of office until {until:ddd d MMM}" : "Out of office";
+
+    /// <summary>
+    /// Automatic replies are HTML (often a whole Outlook page with styles). This keeps the words:
+    /// line breaks for paragraphs and breaks, no tags, entities decoded, blank lines squeezed.
+    /// </summary>
+    public static string PlainText(string html)
+    {
+        var text = Regex.Replace(html, @"<(style|head|script)[\s\S]*?</\1>", "", RegexOptions.IgnoreCase);
+        text = Regex.Replace(text, @"<(br|/p|/div)[^>]*>", "\n", RegexOptions.IgnoreCase);
+        text = System.Net.WebUtility.HtmlDecode(Regex.Replace(text, "<[^>]+>", ""));
+        text = Regex.Replace(text, @"[ \t\u00A0]+", " ");
+        return Regex.Replace(text, @"\s*\n\s*", "\n").Trim();
+    }
+}
+
 /// <summary>
 /// The selected person, shared by the large and compact layouts. Each property is replaced
 /// whole, so one PropertyChanged per property is enough for x:Bind.
@@ -252,6 +294,7 @@ public sealed class PersonDetail : INotifyPropertyChanged
     private List<DirectoryUser> _reports = [];
     private DirectoryUser? _manager;
     private bool _isLoadingRelationships;
+    private AutomaticReply? _automaticReply;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -261,6 +304,13 @@ public sealed class PersonDetail : INotifyPropertyChanged
     public List<DirectoryUser> Reports { get => _reports; set => Set(ref _reports, value, nameof(Reports), nameof(ReportsHeader), nameof(NoReports)); }
     public DirectoryUser? Manager { get => _manager; set => Set(ref _manager, value, nameof(Manager), nameof(HasManager)); }
     public bool IsLoadingRelationships { get => _isLoadingRelationships; set => Set(ref _isLoadingRelationships, value, nameof(IsLoadingRelationships), nameof(ReportsHeader), nameof(NoReports), nameof(CanCopyChainEmails)); }
+
+    /// <summary>The selected person's automatic reply while it is on; null otherwise or without Mail.Read.</summary>
+    public AutomaticReply? AutomaticReply { get => _automaticReply; set => Set(ref _automaticReply, value, nameof(AutomaticReply), nameof(HasAutomaticReply), nameof(AutomaticReplyTitle), nameof(AutomaticReplyMessage)); }
+
+    public bool HasAutomaticReply => _automaticReply is not null;
+    public string AutomaticReplyTitle => _automaticReply?.Title ?? string.Empty;
+    public string AutomaticReplyMessage => _automaticReply?.Message ?? string.Empty;
 
     public bool HasUser => _user is not null;
     public bool NoUser => _user is null;

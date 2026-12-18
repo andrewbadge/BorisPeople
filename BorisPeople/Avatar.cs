@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
+using Microsoft.UI;
 using Windows.UI;
 
 namespace BorisPeople;
@@ -11,6 +12,7 @@ namespace BorisPeople;
 /// <summary>
 /// Round avatar: coloured initials, replaced by the profile photo once one is loaded.
 /// The colour pair is picked from the user's ID so a person keeps the same colour everywhere.
+/// With <see cref="ShowPresence"/>, a Teams-style availability dot sits at the bottom right.
 /// </summary>
 public sealed class Avatar : Grid
 {
@@ -36,6 +38,27 @@ public sealed class Avatar : Grid
     private readonly ImageBrush _photoBrush = new() { Stretch = Stretch.UniformToFill };
     private DirectoryUser? _subscribed;
 
+    // The presence dot, ringed in the card colour so it stands off the photo.
+    private readonly Ellipse _presenceDot = new()
+    {
+        HorizontalAlignment = HorizontalAlignment.Right,
+        VerticalAlignment = VerticalAlignment.Bottom,
+        Visibility = Visibility.Collapsed
+    };
+
+    public static readonly DependencyProperty ShowPresenceProperty = DependencyProperty.Register(
+        nameof(ShowPresence), typeof(bool), typeof(Avatar), new PropertyMetadata(false, (d, _) => ((Avatar)d).UpdatePresence()));
+
+    /// <summary>
+    /// Show the presence dot. Only on the contact card, where presence is fetched fresh for each
+    /// selection: elsewhere (the list, the gallery) it would go stale.
+    /// </summary>
+    public bool ShowPresence
+    {
+        get => (bool)GetValue(ShowPresenceProperty);
+        set => SetValue(ShowPresenceProperty, value);
+    }
+
     public static readonly DependencyProperty UserProperty = DependencyProperty.Register(
         nameof(User), typeof(DirectoryUser), typeof(Avatar), new PropertyMetadata(null, (d, _) => ((Avatar)d).Refresh()));
 
@@ -60,6 +83,8 @@ public sealed class Avatar : Grid
         Children.Add(_circle);
         Children.Add(_initials);
         Children.Add(_photo);
+        Children.Add(_presenceDot);
+        ActualThemeChanged += (_, _) => UpdatePresence();
         VerticalAlignment = VerticalAlignment.Center;
         Unloaded += (_, _) => Subscribe(null);
         Loaded += (_, _) => Subscribe(User);
@@ -78,6 +103,40 @@ public sealed class Avatar : Grid
         _initials.Foreground = new SolidColorBrush(fore);
         _initials.Text = user?.Initials ?? string.Empty;
         UpdatePhoto();
+        UpdatePresence();
+    }
+
+    /// <summary>
+    /// Colours the dot as Teams does: green available, red busy or do not disturb, amber away, grey
+    /// offline. Hidden when presence is unknown or <see cref="ShowPresence"/> is off.
+    /// </summary>
+    private void UpdatePresence()
+    {
+        var presence = User?.Presence;
+        Color? colour = presence switch
+        {
+            "Available" or "AvailableIdle" => Color.FromArgb(255, 0x6B, 0xB7, 0x00),
+            "Busy" or "BusyIdle" or "InACall" or "InAMeeting" or "Presenting" or "DoNotDisturb" or "Focusing" => Color.FromArgb(255, 0xC4, 0x31, 0x4B),
+            "Away" or "BeRightBack" => Color.FromArgb(255, 0xFF, 0xAA, 0x44),
+            "Offline" => Color.FromArgb(255, 0x8A, 0x88, 0x86),
+            _ => null
+        };
+
+        if (!ShowPresence || colour is null)
+        {
+            _presenceDot.Visibility = Visibility.Collapsed;
+            ToolTipService.SetToolTip(this, null);
+            return;
+        }
+
+        _presenceDot.Width = _presenceDot.Height = Math.Max(10, Math.Round(Size * 0.28));
+        _presenceDot.StrokeThickness = Size >= 56 ? 3 : 2;
+        _presenceDot.Fill = new SolidColorBrush(colour.Value);
+        _presenceDot.Stroke = new SolidColorBrush(ActualTheme == ElementTheme.Dark ? Color.FromArgb(255, 0x2B, 0x2B, 0x2B) : Colors.White);
+        _presenceDot.Visibility = Visibility.Visible;
+        // "DoNotDisturb" -> "Do not disturb"
+        var words = System.Text.RegularExpressions.Regex.Replace(presence!, "(?<=[a-z])(?=[A-Z])", " ").ToLowerInvariant();
+        ToolTipService.SetToolTip(this, char.ToUpperInvariant(words[0]) + words[1..]);
     }
 
     private void UpdatePhoto()
@@ -112,6 +171,10 @@ public sealed class Avatar : Grid
         if (e.PropertyName == nameof(DirectoryUser.Photo))
         {
             UpdatePhoto();
+        }
+        else if (e.PropertyName == nameof(DirectoryUser.Presence))
+        {
+            UpdatePresence();
         }
     }
 

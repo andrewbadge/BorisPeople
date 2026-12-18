@@ -64,7 +64,7 @@ public sealed class DemoDirectory : IDirectoryService
             user.Department = department;
             user.OfficeLocation = office;
             user.MobilePhone = $"0491 570 {110 + i * 7:000}";
-            // Leave some business phones empty so the "—" placeholder shows too.
+            // Leave some business phones empty so the "â€”" placeholder shows too.
             user.BusinessPhones = i % 3 == 0 ? [] : [$"(02) 5550 {1000 + i * 37:0000}"];
             if (manager is not null)
             {
@@ -125,6 +125,37 @@ public sealed class DemoDirectory : IDirectoryService
     public Task<List<DirectoryUser>> GetDirectReportsAsync(string userId, CancellationToken cancellationToken = default) =>
         Task.FromResult(_managerOf.Where(m => m.Value == userId).Select(m => _users[m.Key])
             .OrderBy(u => u.DisplayNameOrFallback, StringComparer.CurrentCultureIgnoreCase).ToList());
+
+    /// <summary>A mix of availabilities, the same for a person every time.</summary>
+    public Task<Dictionary<string, string>> GetPresencesAsync(IReadOnlyCollection<string> userIds, CancellationToken cancellationToken = default)
+    {
+        string[] cycle = ["Available", "Busy", "Away", "Available", "DoNotDisturb", "Offline", "InAMeeting", "Available"];
+        return Task.FromResult(userIds.ToDictionary(id => id, id => cycle[(id.Length + id[^1]) % cycle.Length], StringComparer.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Ethan Brooks is on leave, with the kind of HTML Outlook writes for a reply.</summary>
+    public Task<AutomaticReply?> GetAutomaticReplyAsync(string mail, CancellationToken cancellationToken = default)
+    {
+        if (mail != $"ethan.brooks@{Domain}")
+        {
+            return Task.FromResult<AutomaticReply?>(null);
+        }
+
+        var back = DateTime.Today.AddDays(10);
+        var html = $"<html><head><style>p {{ margin: 0 }}</style></head><body><p>Hi,</p><p>I&#39;m on leave and back on {back:dddd d MMMM}, " +
+                   "with limited access to email.</p><p>For anything urgent, please contact Oscar Davies.</p></body></html>";
+        return Task.FromResult<AutomaticReply?>(new AutomaticReply(AutomaticReply.PlainText(html), back.AddDays(-1).AddHours(17)));
+    }
+
+    /// <summary>From the office: Brisbane has no daylight saving, the guest is in London.</summary>
+    public Task<TimeZoneInfo?> GetTimeZoneAsync(string mail, CancellationToken cancellationToken = default)
+    {
+        var user = _users.Values.FirstOrDefault(u => u.Mail == mail);
+        var id = user?.IsGuest == true ? "GMT Standard Time"
+            : user?.OfficeLocation == "Brisbane" ? "E. Australia Standard Time"
+            : "AUS Eastern Standard Time";
+        return Task.FromResult<TimeZoneInfo?>(TimeZoneInfo.FindSystemTimeZoneById(id));
+    }
 
     /// <summary>No photos: everyone shows coloured initials.</summary>
     public Task<byte[]?> GetUserPhotoBytesAsync(string userId, CancellationToken cancellationToken = default) =>

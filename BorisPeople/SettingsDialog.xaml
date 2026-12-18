@@ -184,6 +184,22 @@
                                 </ComboBox>
                             </Grid>
                         </Border>
+                        <!-- How long a downloaded profile photo is kept before it is fetched again. Refresh always fetches them. -->
+                        <Border Style="{StaticResource SettingCard}">
+                            <Grid>
+                                <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,240,0">
+                                    <TextBlock Text="Profile photos" />
+                                    <TextBlock Text="How often photos are fetched again. Refresh always fetches them." TextWrapping="Wrap" FontSize="12"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                </StackPanel>
+                                <ComboBox x:Name="PhotoRefreshBox" HorizontalAlignment="Right" VerticalAlignment="Center" MinWidth="220">
+                                    <ComboBoxItem Content="Every day" Tag="24" />
+                                    <ComboBoxItem Content="Every hour" Tag="1" />
+                                    <ComboBoxItem Content="Every week" Tag="168" />
+                                    <ComboBoxItem Content="On launch only" Tag="0" />
+                                </ComboBox>
+                            </Grid>
+                        </Border>
                     </StackPanel>
 
                     <!-- Appearance -->

@@ -79,7 +79,8 @@ namesake of the Boris family of small Windows tools, alongside
 the installer includes everything the app needs.
 
 1. **Register the app in Entra ID** (an administrator, once per organisation). It needs one
-   delegated permission, `User.Read.All`, and no secret. See
+   delegated permission, `User.Read.All`, and no secret (three optional ones add presence,
+   out of office and local time to the contact card). See
    [Registering the app in Entra ID](docs/entra-registration.md).
 2. **Install the MSI.** IT can push it with the IDs built in, so users never see a setup
    step:
