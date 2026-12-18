@@ -62,6 +62,19 @@
     <SetProperty Id="AUTOUPDATE" Value="[PREV_AUTOUPDATE]" After="AppSearch"
                  Condition="NOT AUTOUPDATE AND PREV_AUTOUPDATE" />
 
+    <!-- Installed with a window (double-clicked, or /passive): close this user's running copy first and
+         start the new version afterwards; otherwise the old one keeps running until it is quit. Not
+         for silent installs (/qn): Intune and RMM tools shouldn't close someone's app mid-use, and
+         the app's own updater quits before installing and starts the new version itself. -->
+    <SetProperty Id="WixQuietExecCmdLine" Before="CloseRunningApp" Sequence="execute"
+                 Value="&quot;[System64Folder]taskkill.exe&quot; /F /IM BorisPeople.exe /FI &quot;USERNAME eq [LogonUser]&quot;" />
+    <CustomAction Id="CloseRunningApp" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="immediate" Return="ignore" />
+    <CustomAction Id="StartNewVersion" Directory="INSTALLFOLDER" ExeCommand="&quot;[INSTALLFOLDER]BorisPeople.exe&quot;" Return="asyncNoWait" />
+    <InstallExecuteSequence>
+      <Custom Action="CloseRunningApp" Before="InstallValidate" Condition="UILevel &gt; 2" />
+      <Custom Action="StartNewVersion" After="InstallFinalize" Condition="UILevel &gt; 2 AND NOT REMOVE" />
+    </InstallExecuteSequence>
+
     <Feature Id="MainApplication" Title="Boris People" Level="1">
       <ComponentGroupRef Id="ApplicationFiles" />
       <Component Id="StartMenuShortcut" Directory="ApplicationProgramsFolder">

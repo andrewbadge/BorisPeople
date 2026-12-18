@@ -1009,8 +1009,10 @@ public sealed partial class MainWindow : Window
         }
 
         // {ThemeResource} references are only looked up again when the theme changes: flip it and back.
+        // Flip to the opposite of the theme actually shown: with System on a dark Windows, setting Dark
+        // changes nothing, so the season's colours stayed after it was turned off.
         var theme = root.RequestedTheme;
-        root.RequestedTheme = theme == ElementTheme.Dark ? ElementTheme.Light : ElementTheme.Dark;
+        root.RequestedTheme = root.ActualTheme == ElementTheme.Dark ? ElementTheme.Light : ElementTheme.Dark;
         root.RequestedTheme = theme;
 
         SantaHat.Visibility = SantaMascot.Visibility = season == Season.Christmas ? Visibility.Visible : Visibility.Collapsed;
