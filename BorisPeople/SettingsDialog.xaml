@@ -216,6 +216,16 @@
                                 </StackPanel>
                             </RadioButton>
                         </VariableSizedWrapGrid>
+                        <Border Style="{StaticResource SettingCard}">
+                            <Grid>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="Seasonal themes" />
+                                    <TextBlock TextWrapping="Wrap" Text="Colours and pictures for Christmas, New Year, Easter and Halloween" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                </StackPanel>
+                                <ToggleSwitch x:Name="SeasonalSwitch" HorizontalAlignment="Right" MinWidth="0" OnContent="" OffContent=""
+                                              AutomationProperties.Name="Seasonal themes" />
+                            </Grid>
+                        </Border>
 
                         <TextBlock Text="Layout" Style="{StaticResource SectionHeading}" />
                         <Border Style="{StaticResource SettingCard}">

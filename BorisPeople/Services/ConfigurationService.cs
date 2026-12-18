@@ -20,6 +20,7 @@ public static class SettingNames
     public const string LicensedOnly = "LicensedOnly";          // True (default) | False
     public const string DepartmentFilter = "DepartmentFilter";  // department name, or "All departments"
     public const string Theme = "Theme";                        // Light | Dark | System
+    public const string SeasonalThemes = "SeasonalThemes";      // True (default) | False; also set by the MSI's SEASONALTHEMES
     public const string DefaultView = "DefaultView";            // Large | Compact
     public const string ShowPhotos = "ShowPhotos";              // True | False (default True)
     public const string AutoRefreshMinutes = "AutoRefreshMinutes"; // 15 | 60 | 0 = on launch only (default 60)

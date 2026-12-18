@@ -1,0 +1,66 @@
+<!-- Halloween (24–31 October): "candlelight" cream and pumpkin in Light, inky purple and pumpkin in Dark.
+     Loaded and merged by MainWindow.ApplySeason like ChristmasTheme.xaml, with the same keys. -->
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+            <SolidColorBrush x:Key="SeasonWindowBackgroundBrush" Color="#FBF3EA" />
+            <FontFamily x:Key="SeasonHeadingFontFamily">Georgia</FontFamily>
+            <SolidColorBrush x:Key="CardBackgroundFillColorDefaultBrush" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="CardStrokeColorDefaultBrush" Color="#F1DCC6" />
+            <SolidColorBrush x:Key="TextFillColorSecondaryBrush" Color="#6B4A3A" />
+            <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#A13408" />
+            <SolidColorBrush x:Key="AccentSubtleBackgroundBrush" Color="#F1EAFB" />
+            <SolidColorBrush x:Key="AccentSubtleBorderBrush" Color="#D9C8F1" />
+            <SolidColorBrush x:Key="AccentSubtleForegroundBrush" Color="#4B2A78" />
+            <SolidColorBrush x:Key="AccentButtonBackground" Color="#B23A0A" />
+            <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#9E3309" />
+            <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#7F2907" />
+            <SolidColorBrush x:Key="AccentButtonForeground" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#B23A0A" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="#9E3309" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="#7F2907" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="ButtonBackground" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#FDF5EC" />
+            <SolidColorBrush x:Key="ButtonBorderBrush" Color="#EBD3BD" />
+            <SolidColorBrush x:Key="TextControlBackground" Color="#FDF5EC" />
+            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#F7E9DA" />
+            <SolidColorBrush x:Key="ListViewItemSelectionIndicatorBrush" Color="#B23A0A" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+            <SolidColorBrush x:Key="SeasonWindowBackgroundBrush" Color="#17111F" />
+            <FontFamily x:Key="SeasonHeadingFontFamily">Georgia</FontFamily>
+            <SolidColorBrush x:Key="CardBackgroundFillColorDefaultBrush" Color="#211830" />
+            <SolidColorBrush x:Key="CardStrokeColorDefaultBrush" Color="#2F2440" />
+            <SolidColorBrush x:Key="TextFillColorSecondaryBrush" Color="#C9B8DC" />
+            <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#FFB77A" />
+            <SolidColorBrush x:Key="AccentSubtleBackgroundBrush" Color="#3A2414" />
+            <SolidColorBrush x:Key="AccentSubtleBorderBrush" Color="#8A4A1E" />
+            <SolidColorBrush x:Key="AccentSubtleForegroundBrush" Color="#FFB77A" />
+            <SolidColorBrush x:Key="AccentButtonBackground" Color="#FF8C3A" />
+            <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#FFA35E" />
+            <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#E0701F" />
+            <SolidColorBrush x:Key="AccentButtonForeground" Color="#1F0E02" />
+            <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#1F0E02" />
+            <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#1F0E02" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#FF8C3A" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="#FFA35E" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="#E0701F" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="#1F0E02" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="#1F0E02" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="#1F0E02" />
+            <SolidColorBrush x:Key="ButtonBackground" Color="#2C2140" />
+            <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#36284D" />
+            <SolidColorBrush x:Key="ButtonBorderBrush" Color="#4A3A63" />
+            <SolidColorBrush x:Key="TextControlBackground" Color="#2C2140" />
+            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#36284D" />
+            <SolidColorBrush x:Key="ListViewItemSelectionIndicatorBrush" Color="#FF8C3A" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>

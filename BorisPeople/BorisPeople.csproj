@@ -25,6 +25,14 @@
   <ItemGroup>
     <!-- Also loaded at run time for the title bar, taskbar and tray icon. -->
     <Content Include="Assets\BorisPeople.ico" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The same icon in a Santa hat, for December (made from BorisPeople.ico). -->
+    <Content Include="Assets\BorisPeopleChristmas.ico" CopyToOutputDirectory="PreserveNewest" />
+    <!-- And in a party hat, for 1–7 January. -->
+    <Content Include="Assets\BorisPeopleNewYear.ico" CopyToOutputDirectory="PreserveNewest" />
+    <!-- And with bunny ears, for Easter. -->
+    <Content Include="Assets\BorisPeopleEaster.ico" CopyToOutputDirectory="PreserveNewest" />
+    <!-- And in a witch hat, for Halloween. -->
+    <Content Include="Assets\BorisPeopleHalloween.ico" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="nlog.config">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>

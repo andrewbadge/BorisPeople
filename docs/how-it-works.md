@@ -55,3 +55,5 @@ default). Opening a person loads their reporting line, direct reports and photos
 | `SettingsDialog.xaml(.cs)` | The Settings window: Connection, Directory, Appearance and About |
 | `Avatar.cs` | Coloured initials, replaced by the photo when it loads |
 | `TrayIcon.cs` | The system tray icon (Win32 `Shell_NotifyIcon`) |
+| `Services/SeasonalTheme.cs` | Which season it is (Christmas, New Year, Easter, Halloween) and the `--season` switch |
+| `*Theme.xaml`, `Assets/BorisPeople*.ico` | Each season's colours, and the app icon in its hat |

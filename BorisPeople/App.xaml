@@ -15,11 +15,16 @@
                     <SolidColorBrush x:Key="AccentSubtleBackgroundBrush" Color="#EAF2FB" />
                     <SolidColorBrush x:Key="AccentSubtleBorderBrush" Color="#C7DDF2" />
                     <SolidColorBrush x:Key="AccentSubtleForegroundBrush" Color="#003E92" />
+                    <!-- Out of season: Mica shows through, headings in the app's own font. -->
+                    <SolidColorBrush x:Key="SeasonWindowBackgroundBrush" Color="Transparent" />
+                    <FontFamily x:Key="SeasonHeadingFontFamily">XamlAutoFontFamily</FontFamily>
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
                     <SolidColorBrush x:Key="AccentSubtleBackgroundBrush" Color="#1B2E45" />
                     <SolidColorBrush x:Key="AccentSubtleBorderBrush" Color="#2E5481" />
                     <SolidColorBrush x:Key="AccentSubtleForegroundBrush" Color="#99C9FF" />
+                    <SolidColorBrush x:Key="SeasonWindowBackgroundBrush" Color="Transparent" />
+                    <FontFamily x:Key="SeasonHeadingFontFamily">XamlAutoFontFamily</FontFamily>
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
 
