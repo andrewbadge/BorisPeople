@@ -81,6 +81,9 @@ public sealed partial class SettingsDialog : Window
         var minutes = ConfigurationService.GetUserSetting(SettingNames.AutoRefreshMinutes) ?? "60";
         AutoRefreshBox.SelectedItem = AutoRefreshBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == minutes)
                                       ?? AutoRefreshBox.Items[0];
+        var photoHours = ConfigurationService.GetUserSetting(SettingNames.PhotoRefreshHours) ?? "24";
+        PhotoRefreshBox.SelectedItem = PhotoRefreshBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == photoHours)
+                                       ?? PhotoRefreshBox.Items[0];
 
         // Appearance
         var theme = ConfigurationService.GetUserSetting(SettingNames.Theme) ?? "System";
@@ -270,6 +273,7 @@ public sealed partial class SettingsDialog : Window
             ConfigurationService.SetUserSetting(SettingNames.LicensedOnly, (!SharedMailboxesSwitch.IsOn).ToString());
             ConfigurationService.SetUserSetting(SettingNames.DepartmentFilter, DepartmentBox.SelectedItem as string ?? AllDepartments);
             ConfigurationService.SetUserSetting(SettingNames.AutoRefreshMinutes, (string)((ComboBoxItem)AutoRefreshBox.SelectedItem).Tag);
+            ConfigurationService.SetUserSetting(SettingNames.PhotoRefreshHours, (string)((ComboBoxItem)PhotoRefreshBox.SelectedItem).Tag);
             ConfigurationService.SetUserSetting(SettingNames.DefaultView, DefaultViewButtons.SelectedIndex == 1 ? "Compact" : "Large");
             ConfigurationService.SetUserSetting(SettingNames.ShowPhotos, PhotosSwitch.IsOn.ToString());
             ConfigurationService.SetUserSetting(SettingNames.SeasonalThemes, SeasonalSwitch.IsOn.ToString());

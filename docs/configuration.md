@@ -27,6 +27,7 @@ Everything a user chooses is saved in `HKCU\Software\BorisPeople`:
 | `LicensedOnly` | Filter pill, Settings > Directory ("Show shared mailboxes" off) | `True` (default) / `False` |
 | `DepartmentFilter` | Department pill, Settings > Directory | A department, or `All departments` |
 | `AutoRefreshMinutes` | Settings > Directory | `60` (default), `15`, `0` (on launch only) |
+| `PhotoRefreshHours` | Settings > Directory | How long a profile photo is kept before it is fetched again: `24` (default), `1`, `168`, `0` (until the app restarts). **Refresh** always fetches them again |
 | `Theme` | Settings > Appearance | `System` (default), `Light`, `Dark` |
 | `SeasonalThemes` | Settings > Appearance, or the MSI's `SEASONALTHEMES` | `True` (default) / `False` |
 | `DefaultView` | Settings > Appearance | `Large` (default), `Compact` |
@@ -80,6 +81,6 @@ their details. To log more, change `minlevel` in `nlog.config` next to the exe (
 | Section | What it holds |
 |---|---|
 | **Connection** | Connection status and **Test connection**, the tenant and client IDs, and a link to the setup guide |
-| **Directory** | The filters the app opens with, the department, shared mailboxes, auto-refresh |
+| **Directory** | The filters the app opens with, the department, shared mailboxes, auto-refresh, how often profile photos are fetched again |
 | **Appearance** | Theme, default view, profile photos, what closing the window does |
 | **About** | The installed version, how updates are installed, and links to the source code, releases and issue tracker |

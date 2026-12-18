@@ -27,7 +27,12 @@ public sealed partial class MainWindow : Window
     private List<DirectoryUser> _filteredUsers = [];
     private readonly CollectionViewSource _usersView = new() { IsSourceGrouped = true };
     private readonly Dictionary<string, DirectoryUser> _usersById = new(StringComparer.OrdinalIgnoreCase);
-    private readonly ConcurrentDictionary<string, BitmapImage?> _photoCache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, CachedPhoto> _photoCache = new(StringComparer.OrdinalIgnoreCase);
+    private TimeSpan? _photoMaxAge = TimeSpan.FromDays(1); // how long a photo is kept before it is fetched again; null = until Refresh
+    private DateTime _photosStaleBefore = DateTime.MinValue; // photos fetched before this (the last manual Refresh) are fetched again
+
+    /// <summary>A downloaded photo (null: the person has none) and when it was fetched.</summary>
+    private sealed record CachedPhoto(BitmapImage? Photo, DateTime Fetched);
 
     private string _statusFilter = "Active";
     private string _department = AllDepartmentsOption;
@@ -54,6 +59,8 @@ public sealed partial class MainWindow : Window
     private bool _seasonApplied;                     // false until ApplySeason first runs
     private ResourceDictionary? _seasonResources;    // the season's brushes, merged into the root while shown
     private DispatcherQueueTimer? _seasonTimer;      // re-checks the season at midnight
+    private TimeZoneInfo? _cardTimeZone;             // the selected person's time zone, when it differs from ours
+    private DispatcherQueueTimer? _localTimeTimer;   // keeps their "Local time" field current
 
     /// <summary>The selected person, bound by both the large and the compact layout.</summary>
     public PersonDetail Detail { get; } = new();
@@ -228,9 +235,9 @@ public sealed partial class MainWindow : Window
             // Fresh objects from Graph: carry over photos already downloaded.
             foreach (var user in _allUsers)
             {
-                if (_showPhotos && _photoCache.TryGetValue(user.Id, out var photo))
+                if (_showPhotos && _photoCache.TryGetValue(user.Id, out var cached))
                 {
-                    user.Photo = photo;
+                    user.Photo = cached.Photo; // even if due for a refetch: shown until the new one arrives
                 }
             }
 
@@ -266,6 +273,9 @@ public sealed partial class MainWindow : Window
 
     private void ConfigureAutoRefresh()
     {
+        var photoHours = int.TryParse(ConfigurationService.GetUserSetting(SettingNames.PhotoRefreshHours), out var h) ? h : 24;
+        _photoMaxAge = photoHours > 0 ? TimeSpan.FromHours(photoHours) : null;
+
         var minutes = int.TryParse(ConfigurationService.GetUserSetting(SettingNames.AutoRefreshMinutes), out var m) ? m : 60;
 
         _refreshTimer?.Stop();
@@ -582,8 +592,23 @@ public sealed partial class MainWindow : Window
 
     // ---------------------------------------------------------------- Header
 
-    private void RefreshButton_Click(object sender, RoutedEventArgs e) =>
+    /// <summary>
+    /// Reloads the people and fetches photos again: each one shown (the selected person's card, the
+    /// gallery) is downloaded afresh, the old one staying until the new one arrives.
+    /// </summary>
+    private void RefreshButton_Click(object sender, RoutedEventArgs e)
+    {
+        _photosStaleBefore = DateTime.Now;
         RunGuarded(InitializeAndLoadDirectoryAsync, "Refresh failed");
+    }
+
+    /// <summary>
+    /// Whether the cached photo can be used as it is: fetched since the last manual Refresh and
+    /// within the Settings > Directory > Profile photos interval (daily by default).
+    /// </summary>
+    private bool IsPhotoFresh(string userId) =>
+        _photoCache.TryGetValue(userId, out var cached) && cached.Fetched >= _photosStaleBefore &&
+        (_photoMaxAge is not { } maxAge || DateTime.Now - cached.Fetched < maxAge);
 
     private void SettingsButton_Click(object sender, RoutedEventArgs e) =>
         RunGuarded(ShowSettingsDialogAsync, "Couldn't open Settings");
@@ -814,7 +839,7 @@ public sealed partial class MainWindow : Window
         {
             // The people the filters show first, in gallery order; everyone else after.
             var pending = _filteredUsers.Concat(_allUsers).Distinct()
-                .Where(u => !string.IsNullOrWhiteSpace(u.Id) && !_photoCache.ContainsKey(u.Id)).ToList();
+                .Where(u => !string.IsNullOrWhiteSpace(u.Id) && !IsPhotoFresh(u.Id)).ToList();
             if (pending.Count == 0)
             {
                 return;
@@ -1089,7 +1114,10 @@ public sealed partial class MainWindow : Window
         Detail.Chain = [new OrgChainItem { User = user, RoleLabel = "Selected", IsCurrentSelection = true }];
         Detail.Manager = null;
         Detail.Reports = [];
+        Detail.AutomaticReply = null;
         Detail.IsLoadingRelationships = true;
+        _cardTimeZone = null;
+        _ = LoadCardExtrasAsync(user, token);
 
         try
         {
@@ -1125,6 +1153,8 @@ public sealed partial class MainWindow : Window
             {
                 _ = LoadUserPhotoAsync(related, token);
             }
+
+            _ = LoadPresenceAsync(managers.Concat(reports).Append(user).DistinctBy(u => u.Id).ToList(), token);
         }
         catch (OperationCanceledException)
         {
@@ -1144,6 +1174,96 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// Teams presence for everyone on the card (the person, their managers and reports), fresh for
+    /// each selection. Without Presence.Read.All the call returns nothing and no dots show.
+    /// </summary>
+    private async Task LoadPresenceAsync(List<DirectoryUser> people, CancellationToken token)
+    {
+        try
+        {
+            var presences = await _graphService!.GetPresencesAsync(people.Select(p => p.Id).ToList(), token);
+            if (!token.IsCancellationRequested)
+            {
+                foreach (var person in people)
+                {
+                    person.Presence = presences.GetValueOrDefault(person.Id);
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Another person was selected first.
+        }
+    }
+
+    /// <summary>
+    /// The automatic reply banner and the "Local time" field. Each needs an optional permission
+    /// (Mail.Read, Calendars.ReadBasic); without it the call returns null and nothing shows.
+    /// </summary>
+    private async Task LoadCardExtrasAsync(DirectoryUser user, CancellationToken token)
+    {
+        if (!user.HasMail)
+        {
+            return;
+        }
+
+        try
+        {
+            var replyTask = _graphService!.GetAutomaticReplyAsync(user.Mail!, token);
+            var zoneTask = _graphService.GetTimeZoneAsync(user.Mail!, token);
+
+            var reply = await replyTask;
+            if (token.IsCancellationRequested)
+            {
+                return;
+            }
+            Detail.AutomaticReply = reply;
+
+            var zone = await zoneTask;
+            if (token.IsCancellationRequested || zone is null || zone.GetUtcOffset(DateTime.UtcNow) == TimeZoneInfo.Local.GetUtcOffset(DateTime.UtcNow))
+            {
+                return; // same time as here: nothing worth showing
+            }
+
+            _cardTimeZone = zone;
+            UpdateLocalTimeField();
+            if (_localTimeTimer is null)
+            {
+                _localTimeTimer = DispatcherQueue.CreateTimer();
+                _localTimeTimer.Interval = TimeSpan.FromSeconds(30);
+                _localTimeTimer.Tick += (_, _) => UpdateLocalTimeField();
+            }
+            _localTimeTimer.Start();
+        }
+        catch (OperationCanceledException)
+        {
+            // Another person was selected first.
+        }
+    }
+
+    /// <summary>
+    /// Adds or refreshes the "Local time" field: "4:12 pm · 1 h behind". Stops its timer once
+    /// the card shows someone in our own time zone again.
+    /// </summary>
+    private void UpdateLocalTimeField()
+    {
+        var fields = Detail.Fields.Where(f => f.Label != "Local time").ToList();
+        if (_cardTimeZone is { } zone)
+        {
+            var now = DateTime.UtcNow;
+            var hours = (zone.GetUtcOffset(now) - TimeZoneInfo.Local.GetUtcOffset(now)).TotalHours;
+            var theirs = TimeZoneInfo.ConvertTimeFromUtc(now, zone);
+            fields.Add(new ContactField { Label = "Local time", Value = $"{theirs:t} · {Math.Abs(hours):0.#} h {(hours < 0 ? "behind" : "ahead")}" });
+        }
+        else
+        {
+            _localTimeTimer?.Stop();
+        }
+
+        Detail.Fields = fields;
+    }
+
     private DirectoryUser ResolveCanonicalUser(DirectoryUser user) =>
         !string.IsNullOrWhiteSpace(user.Id) && _usersById.TryGetValue(user.Id, out var existing) ? existing : user;
 
@@ -1154,10 +1274,15 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        if (_photoCache.TryGetValue(user.Id, out var cachedPhoto))
+        // A cached photo shows at once; if it is due for a refetch it stays until the new one arrives
+        // (or for good, if the fetch fails).
+        if (_photoCache.TryGetValue(user.Id, out var cached))
         {
-            user.Photo = cachedPhoto;
-            return;
+            user.Photo = cached.Photo;
+            if (IsPhotoFresh(user.Id))
+            {
+                return;
+            }
         }
 
         // A photo is optional: if it can't be fetched or decoded, the initials stay. Caught here
@@ -1172,7 +1297,8 @@ public sealed partial class MainWindow : Window
 
             if (bytes is null || bytes.Length == 0)
             {
-                _photoCache[user.Id] = null;
+                _photoCache[user.Id] = new CachedPhoto(null, DateTime.Now);
+                user.Photo = null; // they removed their photo
                 return;
             }
 
@@ -1184,7 +1310,7 @@ public sealed partial class MainWindow : Window
             stream.Seek(0);
             await bitmap.SetSourceAsync(stream);
 
-            _photoCache[user.Id] = bitmap;
+            _photoCache[user.Id] = new CachedPhoto(bitmap, DateTime.Now);
             user.Photo = bitmap;
         }
         catch (OperationCanceledException)

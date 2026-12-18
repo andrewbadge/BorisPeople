@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text.Json;
 using BorisPeople.Models;
 
@@ -25,6 +26,15 @@ public interface IDirectoryService
 
     /// <summary>Domain shown as "Connected to …" in Settings.</summary>
     string? AccountDomain { get; }
+
+    /// <summary>Teams availability (Available, Busy, Away, ...) by user ID; empty without Presence.Read.All.</summary>
+    Task<Dictionary<string, string>> GetPresencesAsync(IReadOnlyCollection<string> userIds, CancellationToken cancellationToken = default);
+
+    /// <summary>The person's automatic reply while it is on, else null (also without Mail.Read).</summary>
+    Task<AutomaticReply?> GetAutomaticReplyAsync(string mail, CancellationToken cancellationToken = default);
+
+    /// <summary>The time zone of the person's working hours, or null (also without Calendars.ReadBasic).</summary>
+    Task<TimeZoneInfo?> GetTimeZoneAsync(string mail, CancellationToken cancellationToken = default);
 }
 
 public sealed class GraphService : IDirectoryService
@@ -232,6 +242,127 @@ public sealed class GraphService : IDirectoryService
     }
 
     private const int MaxRetries = 3;
+
+    /// <summary>
+    /// Presence: POST /communications/getPresencesByUserId (Presence.Read.All).
+    /// </summary>
+    public async Task<Dictionary<string, string>> GetPresencesAsync(IReadOnlyCollection<string> userIds, CancellationToken cancellationToken = default)
+    {
+        var presences = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        // ponytail: one call, so at most 650 people (Graph's limit); a card never shows that many.
+        using var json = await PostOptionalAsync("Presence.Read.All", $"{BaseUrl}/communications/getPresencesByUserId",
+            new { ids = userIds.Take(650) }, cancellationToken).ConfigureAwait(false);
+        if (json?.RootElement.TryGetProperty("value", out var value) == true)
+        {
+            foreach (var p in value.EnumerateArray())
+            {
+                if (p.TryGetProperty("id", out var id) && p.TryGetProperty("availability", out var availability))
+                {
+                    presences[id.GetString()!] = availability.GetString()!;
+                }
+            }
+        }
+        return presences;
+    }
+
+    /// <summary>
+    /// Automatic reply: POST /me/getMailTips with MailTipsOptions automaticReplies (Mail.Read). Graph
+    /// leaves the message empty when the reply is off.
+    /// </summary>
+    public async Task<AutomaticReply?> GetAutomaticReplyAsync(string mail, CancellationToken cancellationToken = default)
+    {
+        using var json = await PostOptionalAsync("Mail.Read", $"{BaseUrl}/me/getMailTips",
+            new { EmailAddresses = new[] { mail }, MailTipsOptions = "automaticReplies" }, cancellationToken).ConfigureAwait(false);
+        if (json?.RootElement.TryGetProperty("value", out var value) != true || value.GetArrayLength() == 0 ||
+            !value[0].TryGetProperty("automaticReplies", out var replies) ||
+            !replies.TryGetProperty("message", out var message) || string.IsNullOrWhiteSpace(message.GetString()))
+        {
+            return null;
+        }
+
+        // The end time comes back as a dateTime in UTC unless the request asks for another zone.
+        DateTime? until = replies.TryGetProperty("scheduledEndTime", out var end) && end.TryGetProperty("dateTime", out var endTime) &&
+                          DateTime.TryParse(endTime.GetString(), null, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var utc)
+            ? utc.ToLocalTime()
+            : null;
+        return new AutomaticReply(AutomaticReply.PlainText(message.GetString()!), until);
+    }
+
+    /// <summary>
+    /// Time zone: POST /me/calendar/getSchedule for the next hour (Calendars.ReadBasic), which
+    /// returns the person's working hours and the Windows time zone they are set in.
+    /// </summary>
+    public async Task<TimeZoneInfo?> GetTimeZoneAsync(string mail, CancellationToken cancellationToken = default)
+    {
+        var now = DateTime.UtcNow;
+        using var json = await PostOptionalAsync("Calendars.ReadBasic", $"{BaseUrl}/me/calendar/getSchedule", new
+        {
+            schedules = new[] { mail },
+            startTime = new { dateTime = now.ToString("s"), timeZone = "UTC" },
+            endTime = new { dateTime = now.AddHours(1).ToString("s"), timeZone = "UTC" }
+        }, cancellationToken).ConfigureAwait(false);
+
+        // A custom zone (no Windows name) isn't worth decoding: no local time is shown for it.
+        if (json?.RootElement.TryGetProperty("value", out var value) != true || value.GetArrayLength() == 0 ||
+            !value[0].TryGetProperty("workingHours", out var hours) || !hours.TryGetProperty("timeZone", out var zone) ||
+            !zone.TryGetProperty("name", out var name) ||
+            !TimeZoneInfo.TryFindSystemTimeZoneById(name.GetString() ?? string.Empty, out var timeZone))
+        {
+            return null;
+        }
+        return timeZone;
+    }
+
+    /// <summary>Optional permissions found missing this session, so they aren't asked for again.</summary>
+    private readonly HashSet<string> _missingScopes = [];
+
+    /// <summary>
+    /// POSTs JSON for a feature that needs an optional permission. Never throws (except when
+    /// cancelled): null if the permission isn't granted (remembered until the app restarts) or
+    /// the call fails, so the feature just doesn't show. No retries: it's asked again next selection.
+    /// </summary>
+    private async Task<JsonDocument?> PostOptionalAsync(string scope, string url, object body, CancellationToken cancellationToken)
+    {
+        lock (_missingScopes)
+        {
+            if (_missingScopes.Contains(scope))
+            {
+                return null;
+            }
+        }
+
+        try
+        {
+            var token = await _authService.TryAcquireOptionalTokenAsync(scope, cancellationToken).ConfigureAwait(false);
+            if (token is not null)
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(body) };
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                using var response = await HttpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+                if (response.IsSuccessStatusCode)
+                {
+                    return await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false),
+                        cancellationToken: cancellationToken).ConfigureAwait(false);
+                }
+
+                Log.Info("Graph returned {Status} for {Url}", (int)response.StatusCode, url);
+                if (response.StatusCode is not (HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized))
+                {
+                    return null; // a passing problem: try again next time
+                }
+            }
+
+            lock (_missingScopes)
+            {
+                _missingScopes.Add(scope);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Log.Warn(ex, "Optional Graph call {Url} failed", url);
+        }
+        return null;
+    }
 
     private static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {

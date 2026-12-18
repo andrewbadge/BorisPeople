@@ -47,4 +47,26 @@ public sealed class AuthService
         AccountUsername = result.Account?.Username;
         return result;
     }
+
+    /// <summary>
+    /// A token for an optional extra permission (presence, out of office, time zone), without ever
+    /// prompting. Null when it hasn't been granted (or anything else stops it), so the feature that
+    /// needs it just doesn't show. Granting admin consent in the app registration makes it work on
+    /// the next try.
+    /// </summary>
+    public async Task<string?> TryAcquireOptionalTokenAsync(string scope, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var accounts = await _app.GetAccountsAsync().ConfigureAwait(false);
+            var account = accounts.FirstOrDefault() ?? PublicClientApplication.OperatingSystemAccount;
+            var result = await _app.AcquireTokenSilent(new[] { scope }, account).ExecuteAsync(cancellationToken).ConfigureAwait(false);
+            return result.AccessToken;
+        }
+        catch (MsalException ex)
+        {
+            Log.Info("No token for optional permission {Scope} ({ErrorCode}); that feature stays hidden", scope, ex.ErrorCode);
+            return null;
+        }
+    }
 }

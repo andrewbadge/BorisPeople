@@ -41,6 +41,20 @@ Leave **Allow public client flows** set to *No*. The app uses only interactive a
 
 Because the permission is delegated, a user sees only what their own account can read in the directory.
 
+### Optional permissions
+
+Three more delegated permissions each turn on one extra on the contact card. Add whichever you want
+the same way, and grant admin consent for them. The app never asks users for them: without consent,
+that extra simply doesn't show, and everything else works as before.
+
+| Permission | Turns on |
+|---|---|
+| **Presence > Presence.Read.All** | A Teams availability dot (available, busy, away, offline) on the avatars of the person, their reporting line and their direct reports |
+| **Mail > Mail.Read** | Their automatic reply: "Out of office until Mon 5 Jan" and its message. Graph's mail tips need this permission, but the app reads no mail with it |
+| **Calendars > Calendars.ReadBasic** | Their local time ("9:14 PM · 1 h behind"), from the time zone of their working hours, when it differs from yours |
+
+Users pick these up the next time the app starts after consent is granted.
+
 ## 4. Give the IDs to the app
 
 The app needs the tenant ID and client ID from step 1.

@@ -318,7 +318,7 @@
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <local:Avatar User="{x:Bind Detail.User, Mode=OneWay}" Size="56" />
+                                <local:Avatar User="{x:Bind Detail.User, Mode=OneWay}" Size="56" ShowPresence="True" />
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                                     <!-- Name and job title with copy-on-hover buttons, as in the large card. The second line shows
                                          "title · department"; its button copies just the job title. -->
@@ -384,6 +384,9 @@
                                 </Button>
                             </Grid>
 
+                            <!-- Their automatic reply while it is on ("Out of office until …"); hidden without Mail.Read. -->
+                            <InfoBar Margin="0,16,0,0" IsOpen="{x:Bind Detail.HasAutomaticReply, Mode=OneWay}" IsClosable="False" Severity="Informational"
+                                     Title="{x:Bind Detail.AutomaticReplyTitle, Mode=OneWay}" Message="{x:Bind Detail.AutomaticReplyMessage, Mode=OneWay}" />
                             <ItemsControl Margin="0,16,0,0" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
                                           ItemsSource="{x:Bind Detail.Fields, Mode=OneWay}">
                                 <ItemsControl.ItemTemplate>
@@ -430,7 +433,7 @@
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <local:Avatar User="{x:Bind Detail.Manager, Mode=OneWay}" Size="28" />
+                                        <local:Avatar User="{x:Bind Detail.Manager, Mode=OneWay}" Size="28" ShowPresence="True" />
                                         <StackPanel Grid.Column="1">
                                             <TextBlock Text="{x:Bind Detail.Manager.DisplayNameOrFallback, Mode=OneWay}" FontSize="13" FontWeight="SemiBold" />
                                             <TextBlock Text="{x:Bind Detail.Manager.JobTitle, Mode=OneWay}" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
@@ -451,7 +454,7 @@
                                                 <ColumnDefinition Width="Auto" />
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
-                                            <local:Avatar User="{x:Bind}" Size="28" />
+                                            <local:Avatar User="{x:Bind}" Size="28" ShowPresence="True" />
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                                 <TextBlock Text="{x:Bind DisplayNameOrFallback}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                                 <TextBlock Text="{x:Bind JobTitle}" FontSize="12" TextTrimming="CharacterEllipsis"
@@ -487,7 +490,7 @@
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <local:Avatar User="{x:Bind Detail.User, Mode=OneWay}" Size="96" />
+                                <local:Avatar User="{x:Bind Detail.User, Mode=OneWay}" Size="96" ShowPresence="True" />
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
                                     <!-- Name and job title: a copy button appears on hover or keyboard focus, as on the contact fields.
                                          Left-aligned with a * column so the button sits just after the text, which still wraps. -->
@@ -562,6 +565,9 @@
                                 </Button>
                             </StackPanel>
 
+                            <!-- Their automatic reply while it is on ("Out of office until …"); hidden without Mail.Read. -->
+                            <InfoBar Margin="0,24,0,0" IsOpen="{x:Bind Detail.HasAutomaticReply, Mode=OneWay}" IsClosable="False" Severity="Informational"
+                                     Title="{x:Bind Detail.AutomaticReplyTitle, Mode=OneWay}" Message="{x:Bind Detail.AutomaticReplyMessage, Mode=OneWay}" />
                             <Rectangle Height="1" Margin="0,28,0,22" Fill="{ThemeResource DividerStrokeColorDefaultBrush}" />
 
                             <TextBlock Text="Contact" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,14" />
@@ -759,7 +765,7 @@
                                                         <ColumnDefinition Width="Auto" />
                                                         <ColumnDefinition Width="*" />
                                                     </Grid.ColumnDefinitions>
-                                                    <local:Avatar User="{x:Bind User}" Size="36" />
+                                                    <local:Avatar User="{x:Bind User}" Size="36" ShowPresence="True" />
                                                     <StackPanel Grid.Column="1">
                                                         <TextBlock Text="{x:Bind RoleLabel}" FontSize="11" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
                                                         <TextBlock Text="{x:Bind User.DisplayNameOrFallback}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
@@ -776,7 +782,7 @@
                                                         <ColumnDefinition Width="Auto" />
                                                         <ColumnDefinition Width="*" />
                                                     </Grid.ColumnDefinitions>
-                                                    <local:Avatar User="{x:Bind User}" Size="36" />
+                                                    <local:Avatar User="{x:Bind User}" Size="36" ShowPresence="True" />
                                                     <StackPanel Grid.Column="1">
                                                         <TextBlock Text="{x:Bind RoleLabel}" FontSize="11" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
                                                         <TextBlock Text="{x:Bind User.DisplayNameOrFallback}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
@@ -807,7 +813,7 @@
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
-                                            <local:Avatar User="{x:Bind}" Size="32" />
+                                            <local:Avatar User="{x:Bind}" Size="32" ShowPresence="True" />
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                                 <TextBlock Text="{x:Bind DisplayNameOrFallback}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                                 <TextBlock Text="{x:Bind JobTitle}" FontSize="12" TextTrimming="CharacterEllipsis"
