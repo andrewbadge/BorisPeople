@@ -100,7 +100,10 @@ pick **Install automatically**, **Notify me only** or **Off** in **Settings > Ab
 sets it at install time. Only an installed copy updates itself, never one built from source or
 started with `--demo`. If Intune deploys new versions, pass `AUTOUPDATE=Off`.
 
-To update by hand, install the newer MSI over the top; it replaces the old version. If `TENANTID` and `CLIENTID` are
+To update by hand, install the newer MSI over the top; it replaces the old version. Installed with a
+window (double-clicked, or `/passive`), it closes the running app first and starts the new version
+afterwards; a silent install (`/qn`) leaves a running copy alone, so it runs the old version until it
+is quit. If `TENANTID` and `CLIENTID` are
 not passed, the values already in `HKCU\Software\BorisPeople` are kept.
 
 **From 1.0.0:** version 1.0.0 installed per machine, and a per-user install can't replace it. Uninstall

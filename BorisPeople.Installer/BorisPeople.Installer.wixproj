@@ -18,6 +18,8 @@
        Fee EULA. v4 has no <Files> element (v5+), so the publish output is harvested with Heat. -->
   <ItemGroup>
     <PackageReference Include="WixToolset.Heat" Version="4.0.5" />
+    <!-- For WixQuietExec, which closes the running app without a console window flashing up. -->
+    <PackageReference Include="WixToolset.Util.wixext" Version="4.0.5" />
   </ItemGroup>
 
   <ItemGroup>

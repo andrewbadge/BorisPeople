@@ -6,7 +6,7 @@
     <LangVersion>latest</LangVersion>
 
     <!-- Single source of the version stamped onto the assembly and onto the MSI. -->
-    <Version>1.6.0</Version>
+    <Version>1.6.1</Version>
     <Product>BorisPeople</Product>
     <Copyright>Copyright (C) 2026 Andrew Badge. Licensed under GPL-3.0-or-later.</Copyright>
   </PropertyGroup>
