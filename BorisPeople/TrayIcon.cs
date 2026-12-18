@@ -10,7 +10,7 @@ public sealed partial class TrayIcon : IDisposable
 {
     private const int WM_APP_TRAY = 0x8000 + 1;
     private const int WM_LBUTTONUP = 0x0202, WM_RBUTTONUP = 0x0205;
-    private const int NIM_ADD = 0, NIM_DELETE = 2;
+    private const int NIM_ADD = 0, NIM_MODIFY = 1, NIM_DELETE = 2;
     private const int NIF_MESSAGE = 1, NIF_ICON = 2, NIF_TIP = 4;
     private const int MenuOpen = 1, MenuExit = 2;
 
@@ -20,8 +20,9 @@ public sealed partial class TrayIcon : IDisposable
     private readonly uint _taskbarCreated = RegisterWindowMessage("TaskbarCreated");
     private bool _visible;
 
-    // Small-icon size for this display, from the same .ico as the window.
-    private readonly nint _icon = LoadImage(0, App.IconPath, 1 /* IMAGE_ICON */, GetSystemMetrics(49 /* SM_CXSMICON */), GetSystemMetrics(50), 0x10 /* LR_LOADFROMFILE */);
+    // Small-icon size for this display, from the same .ico as the window; the tooltip matches the window title.
+    private nint _icon;
+    private string _tip = "Boris People";
 
     public TrayIcon(nint hwnd, Action open, Action exit)
     {
@@ -30,7 +31,25 @@ public sealed partial class TrayIcon : IDisposable
         _exit = exit;
         _proc = WndProc;
         SetWindowSubclass(hwnd, _proc, 1, 0);
+        _icon = LoadIcon(App.IconPath);
     }
+
+    /// <summary>Swaps the icon and tooltip (the seasonal ones, or back), updating the icon in place if it is showing.</summary>
+    public void SetLook(string iconPath, string tip)
+    {
+        var old = _icon;
+        _icon = LoadIcon(iconPath);
+        _tip = tip;
+        if (_visible)
+        {
+            var data = Data();
+            Shell_NotifyIcon(NIM_MODIFY, ref data);
+        }
+        DestroyIcon(old);
+    }
+
+    private static nint LoadIcon(string path) =>
+        LoadImage(0, path, 1 /* IMAGE_ICON */, GetSystemMetrics(49 /* SM_CXSMICON */), GetSystemMetrics(50), 0x10 /* LR_LOADFROMFILE */);
 
     public void Show()
     {
@@ -66,7 +85,7 @@ public sealed partial class TrayIcon : IDisposable
         uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP,
         uCallbackMessage = WM_APP_TRAY,
         hIcon = _icon,
-        szTip = "Boris People"
+        szTip = _tip
     };
 
     private nint WndProc(nint hwnd, uint msg, nint wParam, nint lParam, nint id, nint data)

@@ -28,6 +28,7 @@ Everything a user chooses is saved in `HKCU\Software\BorisPeople`:
 | `DepartmentFilter` | Department pill, Settings > Directory | A department, or `All departments` |
 | `AutoRefreshMinutes` | Settings > Directory | `60` (default), `15`, `0` (on launch only) |
 | `Theme` | Settings > Appearance | `System` (default), `Light`, `Dark` |
+| `SeasonalThemes` | Settings > Appearance, or the MSI's `SEASONALTHEMES` | `True` (default) / `False` |
 | `DefaultView` | Settings > Appearance | `Large` (default), `Compact` |
 | `ShowPhotos` | Settings > Appearance | `True` (default) / `False` |
 | `GalleryShowAll` | The gallery's "Include people without a photo" | `True` / `False` (default: photos only) |

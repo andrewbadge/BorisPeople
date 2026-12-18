@@ -90,6 +90,7 @@ public sealed partial class SettingsDialog : Window
         }
         DefaultViewButtons.SelectedIndex = ConfigurationService.GetUserSetting(SettingNames.DefaultView) == "Compact" ? 1 : 0;
         PhotosSwitch.IsOn = ConfigurationService.GetUserSetting(SettingNames.ShowPhotos) != bool.FalseString;
+        SeasonalSwitch.IsOn = SeasonalTheme.IsEnabled;
         var closeAction = ConfigurationService.GetUserSetting(SettingNames.CloseAction) ?? "Taskbar";
         CloseActionBox.SelectedItem = CloseActionBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == closeAction)
                                       ?? CloseActionBox.Items[0];
@@ -271,6 +272,7 @@ public sealed partial class SettingsDialog : Window
             ConfigurationService.SetUserSetting(SettingNames.AutoRefreshMinutes, (string)((ComboBoxItem)AutoRefreshBox.SelectedItem).Tag);
             ConfigurationService.SetUserSetting(SettingNames.DefaultView, DefaultViewButtons.SelectedIndex == 1 ? "Compact" : "Large");
             ConfigurationService.SetUserSetting(SettingNames.ShowPhotos, PhotosSwitch.IsOn.ToString());
+            ConfigurationService.SetUserSetting(SettingNames.SeasonalThemes, SeasonalSwitch.IsOn.ToString());
             ConfigurationService.SetUserSetting(SettingNames.CloseAction, (string)((ComboBoxItem)CloseActionBox.SelectedItem).Tag);
             ConfigurationService.SetUserSetting(SettingNames.AutoUpdate, (string)((ComboBoxItem)AutoUpdateBox.SelectedItem).Tag);
             _saved = true;

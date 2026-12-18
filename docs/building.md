@@ -88,5 +88,16 @@ fictional (the phone numbers are from the ranges ACMA reserves for fiction). The
 guest, a disabled account and two shared mailboxes so the filters have something to hide.
 Changes made in a demo session, filters or Settings, are not saved.
 
+### Seasonal themes
+
+The app dresses up for Christmas (December), New Year (1–7 January), Easter (Good Friday to Easter
+Monday) and Halloween (24–31 October), unless **Settings > Appearance > Seasonal themes** is off.
+To see one any time of year, add `--season` with `christmas`, `newyear`, `easter` or `halloween`
+(or `none` for the plain look), which overrides both the date and the setting:
+
+```powershell
+BorisPeople\bin\x64\Release\net10.0-windows10.0.19041.0\win-x64\BorisPeople.exe --demo --season christmas
+```
+
 The screenshots in the README and in `docs/images` are taken from demo mode, so they show no real
 people.

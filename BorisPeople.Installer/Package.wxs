@@ -44,6 +44,15 @@
     <SetProperty Id="CLIENTID" Value="[PREV_CLIENTID]" After="AppSearch"
                  Condition="NOT CLIENTID AND PREV_CLIENTID" />
 
+    <!-- Seasonal themes: SEASONALTHEMES=True | False. Not passed: the app's default (on), or on
+         upgrade whatever is set now, as for AUTOUPDATE below. -->
+    <Property Id="SEASONALTHEMES" Secure="yes" />
+    <Property Id="PREV_SEASONALTHEMES">
+      <RegistrySearch Root="HKCU" Key="Software\BorisPeople" Name="SeasonalThemes" Type="raw" />
+    </Property>
+    <SetProperty Id="SEASONALTHEMES" Value="[PREV_SEASONALTHEMES]" After="AppSearch"
+                 Condition="NOT SEASONALTHEMES AND PREV_SEASONALTHEMES" />
+
     <!-- Updates: AUTOUPDATE=Automatic | Notify | Off. Not passed: the app's default (Automatic), or
          on upgrade whatever is set now, since removing the old version removes the value it wrote. -->
     <Property Id="AUTOUPDATE" Secure="yes" />
@@ -92,6 +101,10 @@
       <!-- Users can still change it in Settings > About. -->
       <Component Directory="INSTALLFOLDER" Condition="AUTOUPDATE">
         <RegistryValue Root="HKCU" Key="Software\BorisPeople" Name="AutoUpdate" Type="string" Value="[AUTOUPDATE]" KeyPath="yes" />
+      </Component>
+      <!-- Users can still change it in Settings > Appearance. -->
+      <Component Directory="INSTALLFOLDER" Condition="SEASONALTHEMES">
+        <RegistryValue Root="HKCU" Key="Software\BorisPeople" Name="SeasonalThemes" Type="string" Value="[SEASONALTHEMES]" KeyPath="yes" />
       </Component>
     </Feature>
 

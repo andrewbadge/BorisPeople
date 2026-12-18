@@ -52,6 +52,18 @@ public partial class App : Application
     /// <summary>The app icon (title bar, taskbar, tray); also the exe's own icon.</summary>
     public static string IconPath { get; } = Path.Combine(AppContext.BaseDirectory, "Assets", "BorisPeople.ico");
 
+    /// <summary>The app icon in a Santa hat, used through December (title bar, taskbar, tray).</summary>
+    public static string ChristmasIconPath { get; } = Path.Combine(AppContext.BaseDirectory, "Assets", "BorisPeopleChristmas.ico");
+
+    /// <summary>The app icon in a gold party hat, used 1–7 January.</summary>
+    public static string NewYearIconPath { get; } = Path.Combine(AppContext.BaseDirectory, "Assets", "BorisPeopleNewYear.ico");
+
+    /// <summary>The app icon with bunny ears, used from Good Friday to Easter Monday.</summary>
+    public static string EasterIconPath { get; } = Path.Combine(AppContext.BaseDirectory, "Assets", "BorisPeopleEaster.ico");
+
+    /// <summary>The app icon in a witch hat, used 24–31 October.</summary>
+    public static string HalloweenIconPath { get; } = Path.Combine(AppContext.BaseDirectory, "Assets", "BorisPeopleHalloween.ico");
+
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         _window = new MainWindow();

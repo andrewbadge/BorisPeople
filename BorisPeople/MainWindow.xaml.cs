@@ -50,6 +50,10 @@ public sealed partial class MainWindow : Window
     private DispatcherQueueTimer? _gallerySyncTimer; // batches gallery updates while photos stream in
     private DispatcherQueueTimer? _searchTimer;      // waits for a pause in typing before filtering
     private string _appliedQuery = string.Empty;     // the search text the list was last filtered by
+    private Season _season;                          // the seasonal look being shown (None out of season)
+    private bool _seasonApplied;                     // false until ApplySeason first runs
+    private ResourceDictionary? _seasonResources;    // the season's brushes, merged into the root while shown
+    private DispatcherQueueTimer? _seasonTimer;      // re-checks the season at midnight
 
     /// <summary>The selected person, bound by both the large and the compact layout.</summary>
     public PersonDetail Detail { get; } = new();
@@ -59,6 +63,7 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         RestoreFilters();
         ApplyTheme(SettingsDialog.SavedTheme);
+        ApplySeason();
         _showPhotos = ConfigurationService.GetUserSetting(SettingNames.ShowPhotos) != bool.FalseString;
         GalleryToggleButton.IsEnabled = _showPhotos;
         GalleryShowAllCheckBox.IsChecked = ConfigurationService.GetUserSetting(SettingNames.GalleryShowAll) == bool.TrueString;
@@ -66,9 +71,17 @@ public sealed partial class MainWindow : Window
         SetCompact(ConfigurationService.GetUserSetting(SettingNames.DefaultView) == "Compact");
 
         Activated += MainWindow_Activated;
+        // Coming back to the window (restored, or switched to) re-checks the season, so it starts and
+        // ends without a restart; a timer does the same at midnight for a window left open.
+        Activated += (_, args) =>
+        {
+            if (args.WindowActivationState != WindowActivationState.Deactivated)
+            {
+                ApplySeason();
+            }
+        };
         AppWindow.Changed += AppWindow_Changed;
         AppWindow.Closing += AppWindow_Closing;
-        AppWindow.SetIcon(App.IconPath);
         Closed += (_, _) => _trayIcon?.Dispose();
 
         // Ctrl+Q quits even when the X only minimises.
@@ -592,7 +605,11 @@ public sealed partial class MainWindow : Window
 
             case "Tray":
                 args.Cancel = true;
-                _trayIcon ??= new TrayIcon(WindowNative.GetWindowHandle(this), RestoreFromTray, ExitApp);
+                if (_trayIcon is null)
+                {
+                    _trayIcon = new TrayIcon(WindowNative.GetWindowHandle(this), RestoreFromTray, ExitApp);
+                    _trayIcon.SetLook(SeasonIconPath, Title);
+                }
                 _trayIcon.Show();
                 AppWindow.Hide();
                 break;
@@ -895,6 +912,7 @@ public sealed partial class MainWindow : Window
 
         // Directory and appearance choices saved by the dialog.
         RestoreFilters();
+        ApplySeason();
         var showPhotos = ConfigurationService.GetUserSetting(SettingNames.ShowPhotos) != bool.FalseString;
         if (showPhotos != _showPhotos)
         {
@@ -914,6 +932,90 @@ public sealed partial class MainWindow : Window
             }
             ConfigureAutoRefresh();
         }
+    }
+
+    /// <summary>The window, taskbar and tray icon for the season being shown.</summary>
+    private string SeasonIconPath => _season switch
+    {
+        Season.Christmas => App.ChristmasIconPath,
+        Season.NewYear => App.NewYearIconPath,
+        Season.Easter => App.EasterIconPath,
+        Season.Halloween => App.HalloweenIconPath,
+        _ => App.IconPath
+    };
+
+    /// <summary>
+    /// Shows the seasonal look (Christmas through December, New Year 1–7 January, Easter from Good
+    /// Friday to Easter Monday, Halloween 24–31 October) or takes it away, when the date or the
+    /// SeasonalThemes setting says it has changed. It sits on top of the Light / Dark / System theme:
+    /// the season's .xaml brushes override Fluent's for this window, and the mascot, the hat, the title
+    /// and the icons are switched here. Cheap when nothing changed, so it runs on every activation.
+    /// </summary>
+    private void ApplySeason()
+    {
+        var season = SeasonalTheme.Current;
+        if (_seasonApplied && season == _season)
+        {
+            return;
+        }
+        _season = season;
+        _seasonApplied = true;
+        Log.Info("Seasonal theme: {Season}", season);
+
+        var root = (FrameworkElement)Content;
+        if (_seasonResources is not null)
+        {
+            root.Resources.MergedDictionaries.Remove(_seasonResources);
+            _seasonResources = null;
+        }
+        var resources = season switch
+        {
+            Season.Christmas => "ChristmasTheme.xaml",
+            Season.NewYear => "NewYearTheme.xaml",
+            Season.Easter => "EasterTheme.xaml",
+            Season.Halloween => "HalloweenTheme.xaml",
+            _ => null
+        };
+        if (resources is not null)
+        {
+            // A dictionary of its own: one already in the app's resources can't be merged here too.
+            _seasonResources = new ResourceDictionary { Source = new Uri($"ms-appx:///{resources}") };
+            root.Resources.MergedDictionaries.Add(_seasonResources);
+        }
+
+        // {ThemeResource} references are only looked up again when the theme changes: flip it and back.
+        var theme = root.RequestedTheme;
+        root.RequestedTheme = theme == ElementTheme.Dark ? ElementTheme.Light : ElementTheme.Dark;
+        root.RequestedTheme = theme;
+
+        SantaHat.Visibility = SantaMascot.Visibility = season == Season.Christmas ? Visibility.Visible : Visibility.Collapsed;
+        PartyHat.Visibility = NewYearMascot.Visibility = season == Season.NewYear ? Visibility.Visible : Visibility.Collapsed;
+        BunnyEars.Visibility = EasterMascot.Visibility = season == Season.Easter ? Visibility.Visible : Visibility.Collapsed;
+        WitchHat.Visibility = HalloweenMascot.Visibility = season == Season.Halloween ? Visibility.Visible : Visibility.Collapsed;
+        Title = season switch
+        {
+            Season.Christmas => "Boris People · Merry Christmas",
+            Season.NewYear => "Boris People · Happy New Year",
+            Season.Easter => "Boris People · Happy Easter",
+            Season.Halloween => "Boris People · Happy Halloween",
+            _ => "Boris People"
+        };
+        AppWindow.SetIcon(SeasonIconPath);
+        _trayIcon?.SetLook(SeasonIconPath, Title);
+        ScheduleSeasonCheck();
+    }
+
+    /// <summary>Checks the season again just after the next midnight.</summary>
+    private void ScheduleSeasonCheck()
+    {
+        if (_seasonTimer is null)
+        {
+            _seasonTimer = DispatcherQueue.CreateTimer();
+            _seasonTimer.IsRepeating = false;
+            _seasonTimer.Tick += (_, _) => { ApplySeason(); ScheduleSeasonCheck(); };
+        }
+        _seasonTimer.Interval = DateTime.Today.AddDays(1) - DateTime.Now + TimeSpan.FromSeconds(5);
+        _seasonTimer.Start();
     }
 
     private void ApplyTheme(ElementTheme theme)
@@ -1203,6 +1305,16 @@ public sealed partial class MainWindow : Window
         {
             var mail = Detail.User.Mail!;
             RunGuarded(() => CopyWithFeedbackAsync((Button)sender, mail), "Couldn't copy to the clipboard");
+        }
+    }
+
+    /// <summary>Copies the reporting line's email addresses (organisation header, and compact "Reports to").</summary>
+    private void CopyChainEmails_Click(object sender, RoutedEventArgs e)
+    {
+        var emails = Detail.ChainEmails;
+        if (emails.Length > 0)
+        {
+            RunGuarded(() => CopyWithFeedbackAsync((Button)sender, emails), "Couldn't copy to the clipboard");
         }
     }
 

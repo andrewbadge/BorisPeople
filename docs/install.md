@@ -36,6 +36,7 @@ the app reads that first, and greys the fields out. See [Configuration](configur
 | `CLIENTID` | none | Application (client) ID of the app registration |
 | `AUTOSTART` | `1` | `0` to install without starting at sign-in |
 | `AUTOUPDATE` | `Automatic` | `Notify` to only tell users about new versions, `Off` to never check (for example when Intune deploys updates) |
+| `SEASONALTHEMES` | `True` | `False` to turn off the seasonal themes (Christmas, New Year, Easter, Halloween) for everyone. Users can still switch them back on in **Settings > Appearance** |
 
 The IDs are only written when both are given. Without them, each user is asked for them the first
 time the app opens (**Settings > Connection**, which links to the setup guide), and they are saved for

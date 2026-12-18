@@ -10,7 +10,8 @@
         <MicaBackdrop />
     </Window.SystemBackdrop>
 
-    <Grid>
+    <!-- Transparent (Mica) out of season; the seasonal theme gives it a colour. -->
+    <Grid Background="{ThemeResource SeasonWindowBackgroundBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -27,8 +28,57 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <FontIcon Glyph="&#xE716;" FontSize="20" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
-            <TextBlock Grid.Column="1" Text="People" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <Grid>
+                <!-- Easter: bunny ears behind the big head, so the glyph's outline covers their bases. -->
+                <Canvas x:Name="BunnyEars" Width="20" Height="20" Visibility="Collapsed" IsHitTestVisible="False">
+                    <Canvas.RenderTransform>
+                        <CompositeTransform ScaleX="0.9" ScaleY="0.9" TranslateY="-1" />
+                    </Canvas.RenderTransform>
+                    <Ellipse Canvas.Left="5.3" Canvas.Top="-5.5" Width="3.4" Height="8.6" Fill="White" Stroke="#B9A3FF" StrokeThickness="0.5" RenderTransformOrigin="0.5,0.5">
+                        <Ellipse.RenderTransform><RotateTransform Angle="-14" /></Ellipse.RenderTransform>
+                    </Ellipse>
+                    <Ellipse Canvas.Left="6.3" Canvas.Top="-4.2" Width="1.4" Height="5.6" Fill="#F4B6CF" RenderTransformOrigin="0.5,0.5">
+                        <Ellipse.RenderTransform><RotateTransform Angle="-14" /></Ellipse.RenderTransform>
+                    </Ellipse>
+                    <Ellipse Canvas.Left="9.5" Canvas.Top="-5.5" Width="3.4" Height="8.6" Fill="White" Stroke="#B9A3FF" StrokeThickness="0.5" RenderTransformOrigin="0.5,0.5">
+                        <Ellipse.RenderTransform><RotateTransform Angle="14" /></Ellipse.RenderTransform>
+                    </Ellipse>
+                    <Ellipse Canvas.Left="10.5" Canvas.Top="-4.2" Width="1.4" Height="5.6" Fill="#F4B6CF" RenderTransformOrigin="0.5,0.5">
+                        <Ellipse.RenderTransform><RotateTransform Angle="14" /></Ellipse.RenderTransform>
+                    </Ellipse>
+                </Canvas>
+                <FontIcon Glyph="&#xE716;" FontSize="20" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                <!-- December: a Santa hat on the big head, drawn in the glyph's 24-unit grid (as in BorisPeopleChristmas.ico). -->
+                <Canvas x:Name="SantaHat" Width="20" Height="20" Visibility="Collapsed" IsHitTestVisible="False">
+                    <Canvas.RenderTransform>
+                        <CompositeTransform ScaleX="0.9" ScaleY="0.9" TranslateY="-5" />
+                    </Canvas.RenderTransform>
+                    <Path Data="M4,4.6 C4.6,1.2 7.4,-0.3 10.6,0 C12.8,0.2 14.4,1 15,2.4 L13.6,2 C12.6,1.8 12.2,3 12.6,4.6 Z" Fill="#C8102E" />
+                    <Rectangle Canvas.Left="3.2" Canvas.Top="3.4" Width="10.8" Height="2.4" RadiusX="1.2" RadiusY="1.2"
+                               Fill="White" Stroke="#B00E28" StrokeThickness="0.5" />
+                    <Ellipse Canvas.Left="13.9" Canvas.Top="1" Width="2.8" Height="2.8" Fill="White" Stroke="#B00E28" StrokeThickness="0.5" />
+                </Canvas>
+                <!-- 24–31 October: a witch hat, likewise (as in BorisPeopleHalloween.ico). -->
+                <Canvas x:Name="WitchHat" Width="20" Height="20" Visibility="Collapsed" IsHitTestVisible="False">
+                    <Canvas.RenderTransform>
+                        <CompositeTransform ScaleX="0.9" ScaleY="0.9" TranslateY="-3" />
+                    </Canvas.RenderTransform>
+                    <Path Data="M5.2,4.2 C6.8,0.6 7.8,-2.4 11.8,-5.2 C11.2,-2.4 11.8,0.6 13,4.2 Z" Fill="#6A4C9C" Stroke="#3B2A55" StrokeThickness="0.4" />
+                    <Rectangle Canvas.Left="5.7" Canvas.Top="2.2" Width="7" Height="1.6" Fill="#FF8C3A" />
+                    <Ellipse Canvas.Left="3" Canvas.Top="3.1" Width="12" Height="2.6" Fill="#6A4C9C" Stroke="#3B2A55" StrokeThickness="0.4" />
+                </Canvas>
+                <!-- 1–7 January: a gold party hat, likewise (as in BorisPeopleNewYear.ico). -->
+                <Canvas x:Name="PartyHat" Width="20" Height="20" Visibility="Collapsed" IsHitTestVisible="False">
+                    <Canvas.RenderTransform>
+                        <CompositeTransform ScaleX="0.9" ScaleY="0.9" TranslateY="-4" />
+                    </Canvas.RenderTransform>
+                    <Path Data="M5.2,4.6 L10,-3.2 L13,4.6 Z" Fill="#E8C35A" Stroke="#8A6A12" StrokeThickness="0.5" />
+                    <Path Data="M6.4,2 L12,2 M7.9,-0.6 L11,-0.6" Stroke="#0F1630" StrokeThickness="0.7" />
+                    <Ellipse Canvas.Left="8.8" Canvas.Top="-4.6" Width="2.6" Height="2.6" Fill="#C3CEEA" Stroke="#8A6A12" StrokeThickness="0.4" />
+                </Canvas>
+            </Grid>
+            <TextBlock Grid.Column="1" Text="People" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"
+                       FontFamily="{ThemeResource SeasonHeadingFontFamily}" />
             <Border Grid.Column="2" Background="{ThemeResource SubtleFillColorSecondaryBrush}" CornerRadius="10" Padding="8,2" VerticalAlignment="Center">
                 <TextBlock x:Name="UserCountBadge" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             </Border>
@@ -365,7 +415,14 @@
                             </ItemsControl>
 
                             <StackPanel Visibility="{x:Bind Detail.HasManager, Mode=OneWay}">
-                                <TextBlock Text="Reports to" FontSize="12" Margin="0,16,0,6" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <StackPanel Orientation="Horizontal" Margin="0,16,0,6" Spacing="4">
+                                    <TextBlock Text="Reports to" FontSize="12" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <Button Padding="6,3" Background="Transparent" BorderThickness="0"
+                                            IsEnabled="{x:Bind Detail.CanCopyChainEmails, Mode=OneWay}" Click="CopyChainEmails_Click"
+                                            ToolTipService.ToolTip="Copy reporting line emails" AutomationProperties.Name="Copy reporting line emails">
+                                        <FontIcon Glyph="&#xE8C8;" FontSize="12" />
+                                    </Button>
+                                </StackPanel>
                                 <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="10,8" Click="ManagerButton_Click">
                                     <Grid ColumnSpacing="10">
                                         <Grid.ColumnDefinitions>
@@ -440,7 +497,7 @@
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{x:Bind Detail.User.DisplayNameOrFallback, Mode=OneWay}" FontSize="28" FontWeight="SemiBold"
+                                        <TextBlock Text="{x:Bind Detail.User.DisplayNameOrFallback, Mode=OneWay}" FontSize="28" FontWeight="SemiBold" FontFamily="{ThemeResource SeasonHeadingFontFamily}"
                                                    TextWrapping="Wrap" IsTextSelectionEnabled="True" />
                                         <Button Grid.Column="1" Opacity="0" Padding="6,3" VerticalAlignment="Center" Background="Transparent" BorderThickness="0"
                                                 Tag="{x:Bind Detail.User.DisplayNameOrFallback, Mode=OneWay}" Click="CopyField_Click"
@@ -549,6 +606,125 @@
                 </Grid>
             </Border>
 
+            <!-- The season's picture over the top of the contact card (Santa, fireworks, a bunny, a ghost). Shown with the
+                 card (so not in compact or gallery view); each picture is switched on by the season. -->
+            <Grid Grid.Column="1" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,-58,0,0" IsHitTestVisible="False"
+                  Visibility="{x:Bind DetailCard.Visibility, Mode=OneWay}">
+                <Viewbox x:Name="SantaMascot" Width="112" Visibility="Collapsed">
+                    <Canvas Width="160" Height="132">
+                        <Path Data="M36,62 C40,28 66,10 96,12 C118,14 132,30 136,48 C126,40 112,38 104,44 C112,50 118,56 124,62 Z" Fill="#C8102E" />
+                        <Ellipse Canvas.Left="53" Canvas.Top="57" Width="54" Height="54" Fill="#F8CFB4" />
+                        <Rectangle Canvas.Left="30" Canvas.Top="52" Width="100" Height="18" RadiusX="9" RadiusY="9" Fill="White" Stroke="#F1DADD" />
+                        <Ellipse Canvas.Left="128" Canvas.Top="40" Width="20" Height="20" Fill="White" Stroke="#F1DADD" />
+                        <Path Data="M65,80 Q70,75 75,80 M85,80 Q90,75 95,80" Stroke="#4A2C2A" StrokeThickness="2.5"
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                        <Ellipse Canvas.Left="64" Canvas.Top="70.4" Width="12" Height="5.2" Fill="White" />
+                        <Ellipse Canvas.Left="84" Canvas.Top="70.4" Width="12" Height="5.2" Fill="White" />
+                        <Ellipse Canvas.Left="57" Canvas.Top="85" Width="10" Height="10" Fill="#F2A0A8" Opacity="0.8" />
+                        <Ellipse Canvas.Left="93" Canvas.Top="85" Width="10" Height="10" Fill="#F2A0A8" Opacity="0.8" />
+                        <!-- Beard: outlined puffs, then filled ones over them so only the outer edge shows -->
+                        <Ellipse Canvas.Left="43" Canvas.Top="89" Width="30" Height="30" Fill="White" Stroke="#F1DADD" />
+                        <Ellipse Canvas.Left="87" Canvas.Top="89" Width="30" Height="30" Fill="White" Stroke="#F1DADD" />
+                        <Ellipse Canvas.Left="55" Canvas.Top="99" Width="30" Height="30" Fill="White" Stroke="#F1DADD" />
+                        <Ellipse Canvas.Left="75" Canvas.Top="99" Width="30" Height="30" Fill="White" Stroke="#F1DADD" />
+                        <Ellipse Canvas.Left="67" Canvas.Top="107" Width="26" Height="26" Fill="White" Stroke="#F1DADD" />
+                        <Ellipse Canvas.Left="44" Canvas.Top="90" Width="28" Height="28" Fill="White" />
+                        <Ellipse Canvas.Left="88" Canvas.Top="90" Width="28" Height="28" Fill="White" />
+                        <Ellipse Canvas.Left="56" Canvas.Top="100" Width="28" Height="28" Fill="White" />
+                        <Ellipse Canvas.Left="76" Canvas.Top="100" Width="28" Height="28" Fill="White" />
+                        <Ellipse Canvas.Left="68" Canvas.Top="108" Width="24" Height="24" Fill="White" />
+                        <Ellipse Canvas.Left="66" Canvas.Top="88" Width="28" Height="28" Fill="White" />
+                        <!-- Moustache and nose -->
+                        <Ellipse Canvas.Left="60" Canvas.Top="90" Width="22" Height="12" Fill="White" Stroke="#F1DADD" RenderTransformOrigin="0.5,0.5">
+                            <Ellipse.RenderTransform><RotateTransform Angle="12" /></Ellipse.RenderTransform>
+                        </Ellipse>
+                        <Ellipse Canvas.Left="78" Canvas.Top="90" Width="22" Height="12" Fill="White" Stroke="#F1DADD" RenderTransformOrigin="0.5,0.5">
+                            <Ellipse.RenderTransform><RotateTransform Angle="-12" /></Ellipse.RenderTransform>
+                        </Ellipse>
+                        <Ellipse Canvas.Left="74.5" Canvas.Top="85.5" Width="11" Height="11" Fill="#E8707A" />
+                        <!-- Mittens holding the card's edge -->
+                        <Ellipse Canvas.Left="15" Canvas.Top="112" Width="30" Height="20" Fill="#2E7D4F" />
+                        <Rectangle Canvas.Left="18" Canvas.Top="108" Width="22" Height="7" RadiusX="3.5" RadiusY="3.5" Fill="White" />
+                        <Ellipse Canvas.Left="115" Canvas.Top="112" Width="30" Height="20" Fill="#2E7D4F" />
+                        <Rectangle Canvas.Left="120" Canvas.Top="108" Width="22" Height="7" RadiusX="3.5" RadiusY="3.5" Fill="White" />
+                    </Canvas>
+                </Viewbox>
+                <!-- 24–31 October: a friendly ghost in a witch hat, hands on the card's edge, two bats. -->
+                <Viewbox x:Name="HalloweenMascot" Width="112" Visibility="Collapsed">
+                    <Canvas Width="160" Height="132">
+                        <Path Data="M12,30 c4,-4 8,-4 10,0 c2,-3 4,-3 6,0 c2,-4 6,-4 10,0 c-4,0 -6,3 -8,5 c-2,-2 -4,-2 -5,0 c-1,-2 -3,-2 -5,0 c-2,-2 -4,-5 -8,-5 z M122,20 c4,-4 8,-4 10,0 c2,-3 4,-3 6,0 c2,-4 6,-4 10,0 c-4,0 -6,3 -8,5 c-2,-2 -4,-2 -5,0 c-1,-2 -3,-2 -5,0 c-2,-2 -4,-5 -8,-5 z" Fill="#B9A3E8" />
+                        <Path Data="M40,132 V84 A40,40 0 0 1 120,84 V132 Z" Fill="#F6EEE6" Stroke="#E2D6CA" StrokeThickness="2" />
+                        <Ellipse Canvas.Left="59.5" Canvas.Top="79" Width="13" Height="18" Fill="#17111F" />
+                        <Ellipse Canvas.Left="87.5" Canvas.Top="79" Width="13" Height="18" Fill="#17111F" />
+                        <Ellipse Canvas.Left="74.5" Canvas.Top="99" Width="11" Height="14" Fill="#17111F" />
+                        <Ellipse Canvas.Left="51" Canvas.Top="95" Width="10" Height="10" Fill="#F4A6B8" Opacity="0.7" />
+                        <Ellipse Canvas.Left="99" Canvas.Top="95" Width="10" Height="10" Fill="#F4A6B8" Opacity="0.7" />
+                        <Path Data="M52,52 C62,34 70,14 92,2 C88,16 90,32 100,50 Z" Fill="#4A3470" />
+                        <Rectangle Canvas.Left="56" Canvas.Top="40" Width="42" Height="8" Fill="#FF8C3A" />
+                        <Ellipse Canvas.Left="38" Canvas.Top="44" Width="80" Height="16" Fill="#4A3470" />
+                        <Ellipse Canvas.Left="20" Canvas.Top="113" Width="24" Height="18" Fill="#F6EEE6" Stroke="#E2D6CA" StrokeThickness="2" />
+                        <Ellipse Canvas.Left="116" Canvas.Top="113" Width="24" Height="18" Fill="#F6EEE6" Stroke="#E2D6CA" StrokeThickness="2" />
+                    </Canvas>
+                </Viewbox>
+                <!-- Easter: a bunny peeking over the card, paws on its edge. -->
+                <Viewbox x:Name="EasterMascot" Width="112" Visibility="Collapsed">
+                    <Canvas Width="160" Height="132">
+                        <Ellipse Canvas.Left="49" Canvas.Top="0" Width="26" Height="68" Fill="White" Stroke="#E3DAF7" StrokeThickness="2" RenderTransformOrigin="0.5,0.5">
+                            <Ellipse.RenderTransform><RotateTransform Angle="-10" /></Ellipse.RenderTransform>
+                        </Ellipse>
+                        <Ellipse Canvas.Left="56" Canvas.Top="14" Width="12" Height="48" Fill="#F4B6CF" RenderTransformOrigin="0.5,0.5">
+                            <Ellipse.RenderTransform><RotateTransform Angle="-10" /></Ellipse.RenderTransform>
+                        </Ellipse>
+                        <Ellipse Canvas.Left="87" Canvas.Top="0" Width="26" Height="68" Fill="White" Stroke="#E3DAF7" StrokeThickness="2" RenderTransformOrigin="0.5,0.5">
+                            <Ellipse.RenderTransform><RotateTransform Angle="12" /></Ellipse.RenderTransform>
+                        </Ellipse>
+                        <Ellipse Canvas.Left="94" Canvas.Top="14" Width="12" Height="48" Fill="#F4B6CF" RenderTransformOrigin="0.5,0.5">
+                            <Ellipse.RenderTransform><RotateTransform Angle="12" /></Ellipse.RenderTransform>
+                        </Ellipse>
+                        <Ellipse Canvas.Left="44" Canvas.Top="58" Width="72" Height="72" Fill="White" Stroke="#E3DAF7" StrokeThickness="2" />
+                        <Ellipse Canvas.Left="63" Canvas.Top="84" Width="8" Height="8" Fill="#2F2A44" />
+                        <Ellipse Canvas.Left="89" Canvas.Top="84" Width="8" Height="8" Fill="#2F2A44" />
+                        <Ellipse Canvas.Left="67.2" Canvas.Top="85.2" Width="2.6" Height="2.6" Fill="White" />
+                        <Ellipse Canvas.Left="93.2" Canvas.Top="85.2" Width="2.6" Height="2.6" Fill="White" />
+                        <Ellipse Canvas.Left="54.5" Canvas.Top="95.5" Width="11" Height="11" Fill="#F4B6CF" Opacity="0.7" />
+                        <Ellipse Canvas.Left="94.5" Canvas.Top="95.5" Width="11" Height="11" Fill="#F4B6CF" Opacity="0.7" />
+                        <Ellipse Canvas.Left="75" Canvas.Top="95.5" Width="10" Height="7" Fill="#F48FB1" />
+                        <Path Data="M80,102 V107 M80,107 Q75,111 71,108 M80,107 Q85,111 89,108" Stroke="#2F2A44" StrokeThickness="2"
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                        <Ellipse Canvas.Left="30" Canvas.Top="114" Width="28" Height="18" Fill="White" Stroke="#E3DAF7" StrokeThickness="2" />
+                        <Ellipse Canvas.Left="102" Canvas.Top="114" Width="28" Height="18" Fill="White" Stroke="#E3DAF7" StrokeThickness="2" />
+                    </Canvas>
+                </Viewbox>
+                <!-- 1–7 January: fireworks bursting over the card, gold, silver, cranberry and sky. -->
+                <Viewbox x:Name="NewYearMascot" Width="190" Visibility="Collapsed">
+                    <Canvas Width="212" Height="86">
+                        <Path Data="M81,44 L106,44 M79.8,48.5 L101.4,61 M76.5,51.8 L89,73.4 M72,53 L72,78 M67.5,51.8 L55,73.4 M64.2,48.5 L42.6,61 M63,44 L38,44 M64.2,39.5 L42.6,27 M67.5,36.2 L55,14.6 M72,35 L72,10 M76.5,36.2 L89,14.6 M79.8,39.5 L101.4,27" Stroke="#E8C35A" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                        <Ellipse Canvas.Left="109.2" Canvas.Top="42.2" Width="3.6" Height="3.6" Fill="#F2D27A" />
+                        <Ellipse Canvas.Left="104.0" Canvas.Top="61.7" Width="3.6" Height="3.6" Fill="#F2D27A" />
+                        <Ellipse Canvas.Left="89.7" Canvas.Top="76.0" Width="3.6" Height="3.6" Fill="#F2D27A" />
+                        <Ellipse Canvas.Left="70.2" Canvas.Top="81.2" Width="3.6" Height="3.6" Fill="#F2D27A" />
+                        <Ellipse Canvas.Left="50.7" Canvas.Top="76.0" Width="3.6" Height="3.6" Fill="#F2D27A" />
+                        <Ellipse Canvas.Left="36.4" Canvas.Top="61.7" Width="3.6" Height="3.6" Fill="#F2D27A" />
+                        <Ellipse Canvas.Left="31.2" Canvas.Top="42.2" Width="3.6" Height="3.6" Fill="#F2D27A" />
+                        <Ellipse Canvas.Left="36.4" Canvas.Top="22.7" Width="3.6" Height="3.6" Fill="#F2D27A" />
+                        <Ellipse Canvas.Left="50.7" Canvas.Top="8.4" Width="3.6" Height="3.6" Fill="#F2D27A" />
+                        <Ellipse Canvas.Left="70.2" Canvas.Top="3.2" Width="3.6" Height="3.6" Fill="#F2D27A" />
+                        <Ellipse Canvas.Left="89.7" Canvas.Top="8.4" Width="3.6" Height="3.6" Fill="#F2D27A" />
+                        <Ellipse Canvas.Left="104.0" Canvas.Top="22.7" Width="3.6" Height="3.6" Fill="#F2D27A" />
+                        <Path Data="M151.7,31.8 L168,36.8 M149.6,34.8 L159.8,48.4 M146.1,36 L146.3,53 M142.5,34.9 L132.7,48.8 M140.3,31.9 L124.2,37.4 M140.3,28.2 L124,23.2 M142.4,25.2 L132.2,11.6 M145.9,24 L145.7,7 M149.5,25.1 L159.3,11.2 M151.7,28.1 L167.8,22.6" Stroke="#C3CEEA" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                        <Path Data="M194.9,63 L207.6,65.6 M192.8,66.2 L199.9,77 M189,66.9 L186.4,79.6 M185.8,64.8 L175,71.9 M185.1,61 L172.4,58.4 M187.2,57.8 L180.1,47 M191,57.1 L193.6,44.4 M194.2,59.2 L205,52.1" Stroke="#F1707B" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                        <Path Data="M125.7,73.6 L134.9,77.5 M123.5,75.7 L127.3,85 M120.4,75.7 L116.5,84.9 M118.3,73.5 L109,77.3 M118.3,70.4 L109.1,66.5 M120.5,68.3 L116.7,59 M123.6,68.3 L127.5,59.1 M125.7,70.5 L135,66.7" Stroke="#7FD1FF" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                        <Path Data="M30,70.4 L38.9,71.3 M28.5,73.1 L34.2,80.1 M25.6,74 L24.7,82.9 M22.9,72.5 L15.9,78.2 M22,69.6 L13.1,68.7 M23.5,66.9 L17.8,59.9 M26.4,66 L27.3,57.1 M29.1,67.5 L36.1,61.8" Stroke="#F1707B" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                        <Ellipse Canvas.Left="70" Canvas.Top="42" Width="4" Height="4" Fill="#FFF4D6" />
+                        <Ellipse Canvas.Left="144" Canvas.Top="28" Width="4" Height="4" Fill="#FFFFFF" />
+                        <Ellipse Canvas.Left="112" Canvas.Top="20" Width="3" Height="3" Fill="#E8C35A" />
+                        <Ellipse Canvas.Left="178" Canvas.Top="20" Width="3" Height="3" Fill="#7FD1FF" />
+                        <Ellipse Canvas.Left="10" Canvas.Top="30" Width="3" Height="3" Fill="#C3CEEA" />
+                        <Ellipse Canvas.Left="200" Canvas.Top="36" Width="2.5" Height="2.5" Fill="#E8C35A" />
+                    </Canvas>
+                </Viewbox>
+            </Grid>
+
             <!-- Large: organisation -->
             <Border x:Name="OrgCard" Grid.Column="2"
                     Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
@@ -557,7 +733,14 @@
                 <ScrollViewer>
                     <StackPanel Padding="18,22">
                         <Grid Margin="0,0,0,16">
-                            <TextBlock Text="Organisation" FontSize="16" FontWeight="SemiBold" />
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="Organisation" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" FontFamily="{ThemeResource SeasonHeadingFontFamily}" />
+                                <Button Padding="6,3" Background="Transparent" BorderThickness="0"
+                                        IsEnabled="{x:Bind Detail.CanCopyChainEmails, Mode=OneWay}" Click="CopyChainEmails_Click"
+                                        ToolTipService.ToolTip="Copy reporting line emails" AutomationProperties.Name="Copy reporting line emails">
+                                    <FontIcon Glyph="&#xE8C8;" FontSize="12" />
+                                </Button>
+                            </StackPanel>
                             <ProgressRing Width="18" Height="18" HorizontalAlignment="Right"
                                           IsActive="{x:Bind Detail.IsLoadingRelationships, Mode=OneWay}" />
                         </Grid>

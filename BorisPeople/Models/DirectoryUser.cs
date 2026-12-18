@@ -257,15 +257,21 @@ public sealed class PersonDetail : INotifyPropertyChanged
 
     public DirectoryUser? User { get => _user; set => Set(ref _user, value, nameof(User), nameof(HasUser), nameof(NoUser), nameof(TitleAndDepartment)); }
     public List<ContactField> Fields { get => _fields; set => Set(ref _fields, value, nameof(Fields)); }
-    public List<OrgChainItem> Chain { get => _chain; set => Set(ref _chain, value, nameof(Chain)); }
+    public List<OrgChainItem> Chain { get => _chain; set => Set(ref _chain, value, nameof(Chain), nameof(ChainEmails), nameof(CanCopyChainEmails)); }
     public List<DirectoryUser> Reports { get => _reports; set => Set(ref _reports, value, nameof(Reports), nameof(ReportsHeader), nameof(NoReports)); }
     public DirectoryUser? Manager { get => _manager; set => Set(ref _manager, value, nameof(Manager), nameof(HasManager)); }
-    public bool IsLoadingRelationships { get => _isLoadingRelationships; set => Set(ref _isLoadingRelationships, value, nameof(IsLoadingRelationships), nameof(ReportsHeader), nameof(NoReports)); }
+    public bool IsLoadingRelationships { get => _isLoadingRelationships; set => Set(ref _isLoadingRelationships, value, nameof(IsLoadingRelationships), nameof(ReportsHeader), nameof(NoReports), nameof(CanCopyChainEmails)); }
 
     public bool HasUser => _user is not null;
     public bool NoUser => _user is null;
     public bool HasManager => _manager is not null;
     public bool NoReports => !_isLoadingRelationships && _reports.Count == 0;
+    /// <summary>The reporting line's addresses, top manager first and the selected person last, "; "-separated to paste into Outlook's To box.</summary>
+    public string ChainEmails => string.Join("; ", _chain.Where(c => c.User.HasMail).Select(c => c.User.Mail));
+
+    /// <summary>Copying waits for the whole chain to load, and needs at least one address.</summary>
+    public bool CanCopyChainEmails => !_isLoadingRelationships && ChainEmails.Length > 0;
+
     public string ReportsHeader => _isLoadingRelationships ? "Direct reports" : $"Direct reports · {_reports.Count}";
 
     public string TitleAndDepartment => string.Join(" · ",
